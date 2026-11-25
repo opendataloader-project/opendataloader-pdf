@@ -110,7 +110,7 @@ class HybridEnrichmentOrderTest {
         for (StackTraceElement frame : thrown.getCause().getStackTrace()) {
             frames.append(frame.getMethodName()).append('\n');
         }
-        assertTrue(frames.toString().contains("enrichTextStreamInfosRecursive"),
+        assertTrue(frames.toString().contains("enrichTextStreamInfos"),
             "the failure is not the later page's enrichment:\n" + thrown.getCause() + "\n" + frames);
         assertFalse(warnings.stream().anyMatch(r -> r.getMessage().contains("synthesize invisible text")),
             "an earlier page was rewritten before the later page was enriched: " + warnings);

@@ -34,7 +34,6 @@ import org.verapdf.wcag.algorithms.semanticalgorithms.utils.StreamInfo;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
@@ -46,7 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The OCR-fallback rewrite shifts the stream positions of the chunks that enrichment put into the
  * page, and finds the chunks that need new text, with its own walk of the content tree
- * ({@code forEachIObject}). Enrichment has a walk of its own ({@code enrichTextStreamInfosRecursive}).
+ * ({@code forEachIObject}). Enrichment has walks of its own (in {@code enrichTextStreamInfos}).
  * If the first misses a container the second enters, a chunk keeps a stale position, or gets no
  * text, only on pages that hold that container. This test builds a page with a paragraph, a table
  * (with a cell that spans two columns) and a list (a line and nested content) and checks that every
@@ -69,11 +68,11 @@ class HybridWalkerParityTest {
         page.add(tableWithAMergedCell(nativeChunks));
         page.add(listWithLineAndNestedContent(nativeChunks));
 
-        Set<Integer> placed = new HashSet<>();
-        Method enrich = HybridDocumentProcessor.class.getDeclaredMethod("enrichTextStreamInfosRecursive",
-            List.class, List.class, Set.class, PagePaints.class);
+        Method enrich = HybridDocumentProcessor.class.getDeclaredMethod("enrichTextStreamInfos",
+            List.class, List.class, PagePaints.class);
         enrich.setAccessible(true);
-        enrich.invoke(null, page, nativeChunks, placed, null);
+        @SuppressWarnings("unchecked")
+        Set<Integer> placed = (Set<Integer>) enrich.invoke(null, page, nativeChunks, null);
 
         // The fixture is right only if enrichment took every chunk.
         assertEquals(nativeChunks.size(), placed.size(),
