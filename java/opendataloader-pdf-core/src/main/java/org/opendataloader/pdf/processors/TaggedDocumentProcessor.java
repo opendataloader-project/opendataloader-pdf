@@ -274,13 +274,33 @@ public class TaggedDocumentProcessor {
         }
     }
 
+    /**
+     * Adds a {@code P} element. A form field in it ends the text before it, as on the page (#950): the text on each
+     * side of the field is a paragraph of its own, in the order of the structure tree.
+     */
     private static void processParagraph(INode paragraph) {
-        addObjectToContent(createParagraph(paragraph));
+        List<IObject> contents = new ArrayList<>();
+        processChildContents(paragraph, contents);
+        List<IObject> text = new ArrayList<>();
+        for (IObject content : contents) {
+            if (content instanceof SemanticFormField) {
+                addObjectToContent(createParagraph(text));
+                text = new ArrayList<>();
+                addObjectToContent(content);
+            } else {
+                text.add(content);
+            }
+        }
+        addObjectToContent(createParagraph(text));
     }
 
     private static SemanticParagraph createParagraph(INode paragraph) {
         List<IObject> contents = new ArrayList<>();
         processChildContents(paragraph, contents);
+        return createParagraph(contents);
+    }
+
+    private static SemanticParagraph createParagraph(List<IObject> contents) {
         contents = TextLineProcessor.processTextLines(contents);
         TextBlock textBlock = new TextBlock(new MultiBoundingBox());
         for (IObject content : contents) {

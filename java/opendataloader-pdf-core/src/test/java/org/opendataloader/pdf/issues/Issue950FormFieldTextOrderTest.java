@@ -108,6 +108,26 @@ class Issue950FormFieldTextOrderTest {
     }
 
     @Test
+    void textOnEachSideOfAFieldInAParagraphKeepsItsPlaceInTheJson() throws IOException {
+        Output output = convert("issue-950-field-in-p-json", Issue950FormFieldTextOrderTest::writeFieldInParagraph);
+
+        assertThat(topLevelElements(output.json)).as("elements of a P with a field, in order").containsExactly(
+            "paragraph|Text before",
+            "form field|agree on this",
+            "paragraph|text after");
+    }
+
+    @Test
+    void textOnEachSideOfAFieldInAParagraphKeepsItsPlaceInTheMarkdown() throws IOException {
+        Output output = convert("issue-950-field-in-p-md", Issue950FormFieldTextOrderTest::writeFieldInParagraph);
+
+        assertThat(output.markdownLines()).as("Markdown lines of a P with a field, in order").containsExactly(
+            "Text before",
+            "- [x] agree on this",
+            "text after");
+    }
+
+    @Test
     void oneLineKeepsTheTextBeforeItsField() throws IOException {
         Output output = convert("issue-950-one-line", Issue950FormFieldTextOrderTest::writeOneLine);
 
@@ -168,6 +188,25 @@ class Issue950FormFieldTextOrderTest {
             page.control(form, TEXT_BEFORE, baseline - CONTROL_DROP, true);
             page.text(page.element("NonStruct", row), TEXT_BEFORE + FIRST_LABEL - FIRST_CONTROL, baseline,
                 "agree on this");
+            page.save(pdf);
+        }
+    }
+
+    /**
+     * One line in a {@code P} element: text, a check box, its label, and more text, each a NonStruct
+     * element of the {@code P}.
+     */
+    private static void writeFieldInParagraph(Path pdf) throws IOException {
+        try (TaggedPage page = new TaggedPage()) {
+            PDStructureElement paragraph = page.element(StandardStructureTypes.P, page.root);
+            page.text(page.element("NonStruct", paragraph), TEXT_BEFORE, FIRST_BASELINE, "Text before");
+            float control = 88;
+            PDStructureElement form = page.element(StandardStructureTypes.FORM, paragraph);
+            form.getCOSObject().setItem(COSName.A, splitAttributes(PDPrintFieldAttributeObject.ROLE_CB, "on", "Agree"));
+            page.control(form, control, FIRST_BASELINE - CONTROL_DROP, true);
+            float label = control + FIRST_LABEL - FIRST_CONTROL;
+            page.text(page.element("NonStruct", paragraph), label, FIRST_BASELINE, "agree on this");
+            page.text(page.element("NonStruct", paragraph), label + 70, FIRST_BASELINE, "text after");
             page.save(pdf);
         }
     }
