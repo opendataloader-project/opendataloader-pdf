@@ -37,11 +37,11 @@ public class ListItemSerializer extends StdSerializer<ListItem> {
             throws IOException {
         jsonGenerator.writeStartObject();
         SerializerUtil.writeEssentialInfo(jsonGenerator, item, JsonName.LIST_ITEM_TYPE);
-        if (item.getLines().isEmpty() && !item.getContents().isEmpty()
-                && item.getContents().get(0) instanceof SemanticFormField) {
+        SemanticFormField field = getFieldOfItemWithoutText(item);
+        if (field != null) {
             // The item has no text line: its field took the label (#929, #952). The text properties are the
             // ones of that label, and the item has no text of its own, so the label is written once, in the field.
-            SerializerUtil.writeTextInfo(jsonGenerator, (SemanticFormField) item.getContents().get(0), "");
+            SerializerUtil.writeTextInfo(jsonGenerator, field, "");
         } else {
             SerializerUtil.writeTextInfo(jsonGenerator, item);
         }
@@ -53,5 +53,21 @@ public class ListItemSerializer extends StdSerializer<ListItem> {
         }
         jsonGenerator.writeEndArray();
         jsonGenerator.writeEndObject();
+    }
+
+    /**
+     * The first field of a list item that has no text line, or null. Such an item is in the list only because it
+     * holds a field (#952); another content, such as an image of the bullet, can come before the field.
+     */
+    private static SemanticFormField getFieldOfItemWithoutText(ListItem item) {
+        if (!item.getLines().isEmpty()) {
+            return null;
+        }
+        for (IObject content : item.getContents()) {
+            if (content instanceof SemanticFormField) {
+                return (SemanticFormField) content;
+            }
+        }
+        return null;
     }
 }
