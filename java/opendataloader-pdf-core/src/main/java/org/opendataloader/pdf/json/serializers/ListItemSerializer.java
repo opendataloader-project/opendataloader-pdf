@@ -18,6 +18,7 @@ package org.opendataloader.pdf.json.serializers;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.databind.SerializerProvider;
 import com.fasterxml.jackson.databind.ser.std.StdSerializer;
+import org.opendataloader.pdf.entities.SemanticFormField;
 import org.opendataloader.pdf.json.JsonName;
 import org.verapdf.wcag.algorithms.entities.IObject;
 import org.verapdf.wcag.algorithms.entities.content.LineArtChunk;
@@ -36,7 +37,14 @@ public class ListItemSerializer extends StdSerializer<ListItem> {
             throws IOException {
         jsonGenerator.writeStartObject();
         SerializerUtil.writeEssentialInfo(jsonGenerator, item, JsonName.LIST_ITEM_TYPE);
-        SerializerUtil.writeTextInfo(jsonGenerator, item);
+        if (item.getLines().isEmpty() && !item.getContents().isEmpty()
+                && item.getContents().get(0) instanceof SemanticFormField) {
+            // The item has no text line: its field took the label (#929, #952). The text properties are the
+            // ones of that label, and the item has no text of its own, so the label is written once, in the field.
+            SerializerUtil.writeTextInfo(jsonGenerator, (SemanticFormField) item.getContents().get(0), "");
+        } else {
+            SerializerUtil.writeTextInfo(jsonGenerator, item);
+        }
         jsonGenerator.writeArrayFieldStart(JsonName.KIDS);
         for (IObject content : item.getContents()) {
             if (!(content instanceof LineArtChunk)) {

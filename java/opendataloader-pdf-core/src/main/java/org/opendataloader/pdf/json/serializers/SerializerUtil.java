@@ -197,13 +197,22 @@ public class SerializerUtil {
     }
 
     public static void writeTextInfo(JsonGenerator jsonGenerator, SemanticTextNode textNode) throws IOException {
+        writeTextInfo(jsonGenerator, textNode, textNode.getValue());
+    }
+
+    /**
+     * Writes the text properties of a text node with the given content: the font, the size, and the color are the
+     * ones of the node.
+     */
+    public static void writeTextInfo(JsonGenerator jsonGenerator, SemanticTextNode textNode, String content)
+            throws IOException {
         jsonGenerator.writeStringField(JsonName.FONT_TYPE, textNode.getFontName());
         jsonGenerator.writePOJOField(JsonName.FONT_SIZE, textNode.getFontSize());
         double[] textColor = TextNodeUtils.getTextColorOrNull(textNode);
         if (textColor != null) {
             jsonGenerator.writeStringField(JsonName.TEXT_COLOR, Arrays.toString(textColor));
         }
-        jsonGenerator.writeStringField(JsonName.CONTENT, textNode.getValue());
+        jsonGenerator.writeStringField(JsonName.CONTENT, content);
         if (textNode.isHiddenText()) {
             jsonGenerator.writeBooleanField(JsonName.HIDDEN_TEXT, true);
         }

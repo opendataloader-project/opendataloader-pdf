@@ -490,7 +490,6 @@ public class MarkdownGenerator implements Closeable {
         List<ListItem> items = list.getListItems();
         for (int index = 0; index < items.size(); index++) {
             ListItem item = items.get(index);
-            String itemText;
             if (!isInsideTable()) {
                 if (orderedMarkers == null) {
                     endOrderedList();
@@ -498,20 +497,31 @@ public class MarkdownGenerator implements Closeable {
                 markdownWriter.write(orderedMarkers != null ? orderedMarkers.get(index) : MarkdownSyntax.LIST_ITEM);
                 markdownWriter.write(MarkdownSyntax.SPACE);
             }
-            if (orderedMarkers != null) {
-                itemText = escapeLeadingBlockMarker(stripLeadingWhitespace(getTextWithoutLabel(item)));
-            } else if (!isInsideTable() && NumberingStyleNames.UNORDERED.equals(list.getNumberingStyle())) {
-                String textWithoutLabel = getTextWithoutLabel(item);
-                itemText = escapeLeadingBlockMarker(useStructTree ? stripLeadingWhitespace(textWithoutLabel)
-                        : textWithoutLabel);
+            List<IObject> itemContents = item.getContents();
+            SemanticFormField field = getLeadingField(item);
+            String writtenText;
+            if (field != null) {
+                // The item has no text of its own: its field took the label (#952). The field is the task list
+                // item of the list, so it is written in the place of the item text.
+                writtenText = (field.isChecked() ? TASK_CHECKED : TASK_UNCHECKED) + MarkdownSyntax.SPACE
+                    + replaceInlineImages(getCorrectMarkdownString(getFormFieldLabel(field)));
+                itemContents = itemContents.subList(1, itemContents.size());
             } else {
-                itemText = endLink(GeneratorUtils.getTextFromLines(item.getLines(), this::appendLine));
+                String itemText;
+                if (orderedMarkers != null) {
+                    itemText = escapeLeadingBlockMarker(stripLeadingWhitespace(getTextWithoutLabel(item)));
+                } else if (!isInsideTable() && NumberingStyleNames.UNORDERED.equals(list.getNumberingStyle())) {
+                    String textWithoutLabel = getTextWithoutLabel(item);
+                    itemText = escapeLeadingBlockMarker(useStructTree ? stripLeadingWhitespace(textWithoutLabel)
+                            : textWithoutLabel);
+                } else {
+                    itemText = endLink(GeneratorUtils.getTextFromLines(item.getLines(), this::appendLine));
+                }
+                writtenText = replaceInlineImages(getCorrectMarkdownString(itemText));
             }
-            String writtenText = replaceInlineImages(getCorrectMarkdownString(itemText));
             markdownWriter.write(writtenText);
             writeLineBreak();
 
-            List<IObject> itemContents = item.getContents();
             if (!itemContents.isEmpty()) {
                 writeLineBreak();
                 // CommonMark keeps a block in the item only when it is indented to the start of the item text.
@@ -755,9 +765,22 @@ public class MarkdownGenerator implements Closeable {
         markdownWriter.write(MarkdownSyntax.SPACE);
         markdownWriter.write(field.isChecked() ? TASK_CHECKED : TASK_UNCHECKED);
         markdownWriter.write(MarkdownSyntax.SPACE);
-        String label = endLink(GeneratorUtils.getTextFromTextNode(field, this::appendLine))
+        markdownWriter.write(replaceInlineImages(getCorrectMarkdownString(getFormFieldLabel(field))));
+    }
+
+    /** The label of a field on one line. */
+    private String getFormFieldLabel(SemanticFormField field) {
+        return endLink(GeneratorUtils.getTextFromTextNode(field, this::appendLine))
             .replace(MarkdownSyntax.LINE_BREAK, MarkdownSyntax.SPACE);
-        markdownWriter.write(replaceInlineImages(getCorrectMarkdownString(label)));
+    }
+
+    /** The field of a list item that has no text line and starts with a field (#952), or null. */
+    private static SemanticFormField getLeadingField(ListItem item) {
+        List<IObject> contents = item.getContents();
+        if (!item.getLines().isEmpty() || contents.isEmpty() || !(contents.get(0) instanceof SemanticFormField)) {
+            return null;
+        }
+        return (SemanticFormField) contents.get(0);
     }
 
     protected void writeHeading(SemanticHeading heading) throws IOException {
