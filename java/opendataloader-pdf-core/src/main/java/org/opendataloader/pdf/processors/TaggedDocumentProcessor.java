@@ -99,11 +99,39 @@ public class TaggedDocumentProcessor {
             if (!shouldProcessPage(pageNumber)) {
                 continue;
             }
-            List<IObject> pageContents = TextLineProcessor.processTextLines(contents.get(pageNumber));
-            contents.set(pageNumber, ParagraphProcessor.processParagraphs(pageContents));
+            contents.set(pageNumber, processPageText(contents.get(pageNumber)));
             DocumentProcessor.setIDs(contents.get(pageNumber));
         }
         return contents;
+    }
+
+    /**
+     * Makes the lines and the paragraphs of the text of a page. A form field ends the text before it (#950): the
+     * paragraph detection reads only the text lines, so the text before a field would join the text after it, across
+     * the field. The text on each side of a field makes its own lines and paragraphs, in the order of the structure
+     * tree. A page without a form field keeps its output.
+     */
+    private static List<IObject> processPageText(List<IObject> pageContents) {
+        List<IObject> result = new ArrayList<>();
+        List<IObject> text = new ArrayList<>();
+        for (IObject content : pageContents) {
+            if (content instanceof SemanticFormField) {
+                result.addAll(processTextBetweenFields(text));
+                text = new ArrayList<>();
+                result.add(content);
+            } else {
+                text.add(content);
+            }
+        }
+        result.addAll(processTextBetweenFields(text));
+        return result;
+    }
+
+    private static List<IObject> processTextBetweenFields(List<IObject> contents) {
+        if (contents.isEmpty()) {
+            return contents;
+        }
+        return ParagraphProcessor.processParagraphs(TextLineProcessor.processTextLines(contents));
     }
 
     private static List<List<IObject>> collectArtifacts(int totalPages) {
