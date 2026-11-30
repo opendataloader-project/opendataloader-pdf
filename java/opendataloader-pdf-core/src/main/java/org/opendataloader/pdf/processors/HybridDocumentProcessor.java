@@ -90,6 +90,8 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.IntFunction;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -392,8 +394,14 @@ public class HybridDocumentProcessor {
         try {
             backendResults = processBackendPath(inputPdfName, backendPages, config, backendFailedPages);
             // Enrich backend results: copy StreamInfos from Java-extracted content for MCID linkage
-            enrichBackendResults(backendResults, filteredContents, config.getHybridConfig(),
-                config.isGenerateTaggedPDF(), pictureSwapOriginalIds);
+            // The glyphs that the pages draw, read again from the file: only the tagged PDF gets
+            // OCR-fallback copies, and only pages with a backend chunk that needs one are read.
+            try (DrawnGlyphs drawnGlyphs = config.isGenerateTaggedPDF()
+                    ? new DrawnGlyphs(inputPdfName, config.getPassword()) : null) {
+                enrichBackendResults(backendResults, filteredContents, config.getHybridConfig(),
+                    config.isGenerateTaggedPDF(), pictureSwapOriginalIds,
+                    drawnGlyphs == null ? null : drawnGlyphs::centres);
+            }
         } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Backend processing failed: {0}", e.getMessage());
             if (config.getHybridConfig().isFallbackToJava()) {
@@ -954,6 +962,29 @@ public class HybridDocumentProcessor {
             HybridConfig hybridConfig,
             boolean generateTaggedPdf,
             Map<EnrichedImageChunk, Long> pictureSwapOriginalIds) {
+        enrichBackendResults(backendResults, filteredContents, hybridConfig, generateTaggedPdf,
+            pictureSwapOriginalIds, null);
+    }
+
+    /**
+     * As above; {@code drawnGlyphs} gives, for a page index, the centres of the glyphs that the
+     * page draws before any filter ({@link DrawnGlyphs#centres}), so that no OCR-fallback copy is
+     * added over text that the page draws and the extraction left out.
+     *
+     * @param backendResults the backend's elements per page; enriched in place
+     * @param filteredContents the natively extracted content per page, which carries the StreamInfos
+     * @param hybridConfig the hybrid settings
+     * @param generateTaggedPdf whether the OCR-fallback text is synthesized into the content stream
+     * @param pictureSwapOriginalIds filled with the original id of each picture that is swapped
+     * @param drawnGlyphs the glyph centres of a page, or null to compare with the extracted text only
+     */
+    private static void enrichBackendResults(
+            Map<Integer, List<IObject>> backendResults,
+            Map<Integer, List<IObject>> filteredContents,
+            HybridConfig hybridConfig,
+            boolean generateTaggedPdf,
+            Map<EnrichedImageChunk, Long> pictureSwapOriginalIds,
+            IntFunction<List<double[]>> drawnGlyphs) {
 
         // Backend chunks that lie over text the page already shows; see chunksOverNativeText.
         Map<Integer, Set<TextChunk>> overNativeTextByPage = new HashMap<>();
@@ -1057,7 +1088,13 @@ public class HybridDocumentProcessor {
                 }
             }
 
-            overNativeTextByPage.put(pageNumber, chunksOverNativeText(entry.getValue(), javaTextChunks));
+            Set<TextChunk> overNativeText = chunksOverNativeText(entry.getValue(), javaTextChunks);
+            if (generateTaggedPdf && drawnGlyphs != null) {
+                final int page = pageNumber;
+                overNativeText.addAll(chunksOverLeftOutText(entry.getValue(), overNativeText, javaTextChunks,
+                    () -> drawnGlyphs.apply(page)));
+            }
+            overNativeTextByPage.put(pageNumber, overNativeText);
 
             final int pg = pageNumber;
             final int javaTotal = javaTextChunks.size();
@@ -1235,6 +1272,76 @@ public class HybridDocumentProcessor {
             }
         });
         return over;
+    }
+
+    /** How far a glyph centre can lie outside the box of the extracted chunk that holds it. */
+    private static final double GLYPH_IN_CHUNK_TOLERANCE = 1.0;
+
+    /**
+     * The chunks of a page that have no StreamInfo, that {@code already} does not hold, and whose
+     * box (widened by the matching tolerance) holds a glyph that the page draws outside every
+     * extracted chunk: text that a filter of the extraction left out. Such a chunk is not OCR text
+     * the page lacks either: the page draws its words, and a tagged copy would put into the
+     * structure tree text that the extraction keeps out of it. The glyphs are read only if the
+     * page has such a chunk. If they cannot be read, each such chunk counts, so the page gets no
+     * copy.
+     *
+     * @param objects        the backend's elements of the page
+     * @param already        the chunks that {@link #chunksOverNativeText} found
+     * @param javaTextChunks the extracted text chunks of the page
+     * @param drawnGlyphs    the centres of the glyphs the page draws, or null if they cannot be read
+     * @return the chunks to leave without a copy, by identity
+     */
+    private static Set<TextChunk> chunksOverLeftOutText(List<IObject> objects, Set<TextChunk> already,
+            List<TextChunk> javaTextChunks, Supplier<List<double[]>> drawnGlyphs) {
+        Set<TextChunk> over = Collections.newSetFromMap(new IdentityHashMap<>());
+        List<TextChunk> candidates = new ArrayList<>();
+        forEachIObject(objects, obj -> {
+            if (obj instanceof TextChunk && ((TextChunk) obj).getStreamInfos().isEmpty() && !already.contains(obj)) {
+                candidates.add((TextChunk) obj);
+            }
+        });
+        if (candidates.isEmpty()) {
+            return over;
+        }
+        List<double[]> glyphs = drawnGlyphs.get();
+        List<double[]> leftOut = new ArrayList<>();
+        if (glyphs != null) {
+            for (double[] glyph : glyphs) {
+                if (!insideAnyChunk(glyph, javaTextChunks)) {
+                    leftOut.add(glyph);
+                }
+            }
+        }
+        for (TextChunk chunk : candidates) {
+            if (glyphs == null || holdsPoint(drawnBox(chunk), leftOut, TEXT_MATCH_TOLERANCE)) {
+                over.add(chunk);
+            }
+        }
+        return over;
+    }
+
+    /** Whether {@code point} lies in the box of one of {@code chunks}, widened by {@link #GLYPH_IN_CHUNK_TOLERANCE}. */
+    private static boolean insideAnyChunk(double[] point, List<TextChunk> chunks) {
+        double tol = GLYPH_IN_CHUNK_TOLERANCE;
+        for (TextChunk chunk : chunks) {
+            if (point[0] >= chunk.getLeftX() - tol && point[0] <= chunk.getRightX() + tol
+                    && point[1] >= chunk.getBottomY() - tol && point[1] <= chunk.getTopY() + tol) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether one of {@code points} lies in {@code box}, widened by {@code tol} on every side. */
+    private static boolean holdsPoint(BoundingBox box, List<double[]> points, double tol) {
+        for (double[] point : points) {
+            if (point[0] >= box.getLeftX() - tol && point[0] <= box.getRightX() + tol
+                    && point[1] >= box.getBottomY() - tol && point[1] <= box.getTopY() + tol) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
