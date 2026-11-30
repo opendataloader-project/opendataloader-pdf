@@ -63,7 +63,7 @@ The tool reads `SRC` from `$WORK/env.sh` (the fix tree). `--src` sets it. The to
 | `support` | Other test files that the case tests need and that the base does not have. The problem gate copies them too |
 | `reporter` | The reporter's document in `$WORK` and the runs on it. Not committed, not quoted |
 | `reporter.runs[]` | `options` (a list; the tool adds `-f`, `-o`, and the document), `fix_options` (for fix.jar only, for example the second hybrid server of a `hybrid_server.py` fix), `format` (`json`, `markdown`, `html`, `text`), `base` and `fix` expectations, `fix_equals_base` (normalizers) |
-| expectations | `types` (JSON element counts: `=N`, `>N`, `>=N`, `<N`, `<=N`), `contains` and `absent` (text). A failed expectation is reported by its name, never with document text |
+| expectations | `types` (JSON element counts: `=N`, `>N`, `>=N`, `<N`, `<=N`), `contains` and `absent` (text), `order` (text fragments that must come in this order: each one after the end of the one before). If the problem is the order of the output, write an `order` expectation: counts and `contains` pass the right text in the wrong order. A failed expectation is reported by its name, never with document text |
 | `invariants` | Corpus runs of `side_effects.sh` with base.jar and fix.jar. `corpus` is a folder of the base tree, or `@issue-samples`. `options`, `formats` (default: all), `ignore` (normalizers), `allow` |
 | `allow[]` | `file` (a glob of an output path), `reason`, `amendment` (its `n`). A difference that the user accepted |
 | `amendments[]` | `n` (1, 2, ...), `what`, `why`. One for each change after the freeze |

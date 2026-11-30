@@ -347,6 +347,28 @@ def g16_reporter_expectations(tmp):
     return "counts and text checks; failure names carry no document text"
 
 
+def g30_reporter_order(tmp):
+    """The reporter checks the order of text: counts and text alone let a change pass that puts the right text
+    in the wrong order (#953 passed while the reporter's document still had the text after the fields, #955)."""
+    text = "Title\nTEXT BEFORE\n- [x] FIELD ONE\n- [ ] FIELD TWO\n"
+    assert fg.judge_expect(text, "markdown", {"order": ["TEXT BEFORE", "FIELD ONE", "FIELD TWO"]}) == []
+    failed = fg.judge_expect(text, "markdown", {"order": ["FIELD ONE", "TEXT BEFORE"]})
+    assert failed == ["order[1]"], failed
+    assert not any("TEXT" in f or "FIELD" in f for f in failed)
+    # each fragment is looked for after the end of the one before, so a repeated fragment needs two places
+    assert fg.judge_expect("A then B", "text", {"order": ["A", "A"]}) == ["order[1]"]
+    errors = []
+    fg.check_expect({"order": "TEXT BEFORE then FIELD ONE"}, "R1.fix", errors)
+    assert errors, "order must be a list"
+    errors = []
+    fg.check_expect({"order": ["TEXT BEFORE", 3]}, "R1.fix", errors)
+    assert errors, "each fragment of order is text"
+    errors = []
+    fg.check_expect({"order": ["TEXT BEFORE", "FIELD ONE"], "contains": ["Title"]}, "R1.fix", errors)
+    assert errors == [], errors
+    return "order holds in order, fails by index without document text; a list of text only"
+
+
 def g17_linters(tmp):
     """Static analysis fails only for a finding that the change adds: the same tool, file, and rule counted on both trees."""
     ruff = "src/opendataloader_pdf/x.py:3:1: F401 [*] `os` imported but unused\nFound 1 error.\n"
@@ -625,4 +647,5 @@ EVALS = [("G1-problem-reproduces", g1_problem_must_reproduce), ("G2-guard-on-bas
          ("G22-pinning-control", g22_pinning_control), ("G23-module-keys", g23_module_keys),
          ("G24-reporter-grows", g24_reporter_only_grows), ("G25-reporter-document", g25_reporter_document_content),
          ("G26-mutation-contract", g26_mutation_contract), ("G27-mutation-verdicts", g27_mutation_verdicts),
-         ("G28-mutation-frozen", g28_mutation_patch_frozen), ("G29-several-issues", g29_several_issues)]
+         ("G28-mutation-frozen", g28_mutation_patch_frozen), ("G29-several-issues", g29_several_issues),
+         ("G30-reporter-order", g30_reporter_order)]
