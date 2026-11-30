@@ -272,8 +272,8 @@ def check_options(options, where: str, errors: list):
 
 
 def check_expect(e, where: str, errors: list):
-    if not isinstance(e, dict) or set(e) - {"types", "contains", "absent"}:
-        errors.append(f"{where}: use types, contains, absent")
+    if not isinstance(e, dict) or set(e) - {"types", "contains", "absent", "order"}:
+        errors.append(f"{where}: use types, contains, absent, order")
         return
     for k, v in (e.get("types") or {}).items():
         if not isinstance(v, str) or not COUNT_RE.fullmatch(v):
@@ -281,6 +281,9 @@ def check_expect(e, where: str, errors: list):
     for k in ("contains", "absent"):
         if not isinstance(e.get(k, []), list):
             errors.append(f"{where}: {k} must be a list")
+    order = e.get("order", [])
+    if not isinstance(order, list) or not all(isinstance(s, str) and s for s in order):
+        errors.append(f"{where}: order must be a list of text fragments")
 
 
 def patch_paths(text: str) -> tuple[list[str], list[str]]:
@@ -1356,6 +1359,14 @@ def judge_expect(text: str, fmt: str, expect: dict) -> list[str]:
     for i, s in enumerate(expect.get("absent", [])):
         if s in text:
             failed.append(f"absent[{i}]")
+    # Each fragment of order comes after the end of the one before: the right text in the wrong order fails.
+    at = 0
+    for i, s in enumerate(expect.get("order", [])):
+        found = text.find(s, at)
+        if found < 0:
+            failed.append(f"order[{i}]")
+            break
+        at = found + len(s)
     return failed
 
 
