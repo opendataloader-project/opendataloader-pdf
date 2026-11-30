@@ -331,10 +331,13 @@ public class HtmlGenerator implements Closeable {
             htmlWriter.write(startTag(HtmlSyntax.HTML_LIST_ITEM_TAG, getListItemAttributes(items, index)));
             enterContainer(item);
 
-            htmlWriter.write(startTag(HtmlSyntax.HTML_PARAGRAPH_TAG, getListItemTextAttributes(item)));
-            String value = getTextFromLines(item.getLines());
-            htmlWriter.write(value);
-            htmlWriter.write(HtmlSyntax.HTML_PARAGRAPH_CLOSE_TAG);
+            // An item without a text line holds a field that took its label (#952); the field writes it.
+            if (!item.getLines().isEmpty()) {
+                htmlWriter.write(startTag(HtmlSyntax.HTML_PARAGRAPH_TAG, getListItemTextAttributes(item)));
+                String value = getTextFromLines(item.getLines());
+                htmlWriter.write(value);
+                htmlWriter.write(HtmlSyntax.HTML_PARAGRAPH_CLOSE_TAG);
+            }
 
             for (IObject object : item.getContents()) {
                 write(object);

@@ -607,6 +607,15 @@ public class TaggedDocumentProcessor {
                 listItem.getContents().add(content);
             }
         }
+        if (listItem.getLines().isEmpty()) {
+            // A field takes the text after it as its label (#929), so an item with a field can have no text
+            // line (#952). The item takes the box of its field, so that the list keeps it.
+            for (IObject content : listItem.getContents()) {
+                if (content instanceof SemanticFormField) {
+                    listItem.getBoundingBox().union(content.getBoundingBox());
+                }
+            }
+        }
         return listItem;
     }
 
