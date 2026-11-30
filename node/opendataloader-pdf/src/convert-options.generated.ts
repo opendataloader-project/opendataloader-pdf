@@ -25,7 +25,7 @@ export interface ConvertOptions {
   useStructTree?: boolean;
   /** Table detection method. Values: default (border-based), cluster (border + cluster). Default: default */
   tableMethod?: string;
-  /** Reading order algorithm. Values: off, xycut. Default: xycut */
+  /** Reading order algorithm. Values: off, xycut. Default: xycut, but with --use-struct-tree on a tagged PDF the order of the structure tree unless this option is set */
   readingOrder?: string;
   /** Separator between pages in Markdown output. Use %page-number% for page numbers. Default: none */
   markdownPageSeparator?: string;

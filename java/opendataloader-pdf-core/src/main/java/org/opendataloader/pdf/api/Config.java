@@ -67,6 +67,7 @@ public class Config {
     private String outputFolder;
     private String tableMethod = TABLE_METHOD_DEFAULT;
     private String readingOrder = READING_ORDER_XYCUT;
+    private boolean readingOrderSet = false;
     private String markdownPageSeparator = "";
     private String textPageSeparator = "";
     private String htmlPageSeparator = "";
@@ -458,6 +459,17 @@ public class Config {
                     readingOrder, getReadingOrderOptions(", ")));
         }
         this.readingOrder = readingOrder != null ? readingOrder.toLowerCase(Locale.ROOT) : READING_ORDER_XYCUT;
+        this.readingOrderSet = readingOrder != null;
+    }
+
+    /**
+     * Tells whether a reading order was set, for example with {@code --reading-order}. When the structure tree of
+     * a tagged PDF is used, the content keeps the order of the tree unless a reading order was set (#955).
+     *
+     * @return true if {@link #setReadingOrder(String)} got a value; false for the default
+     */
+    public boolean isReadingOrderSet() {
+        return readingOrderSet;
     }
 
     /**

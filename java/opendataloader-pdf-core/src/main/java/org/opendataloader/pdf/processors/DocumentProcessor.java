@@ -1282,12 +1282,18 @@ public class DocumentProcessor {
     }
 
     /**
-     * Sorts document contents according to the configured reading order.
+     * Sorts document contents according to the configured reading order. When the structure tree of a tagged PDF is
+     * used, the contents keep the order of the tree, unless a reading order was set (#955).
      *
      * @param contents the document contents organized by page
      * @param config the configuration containing reading order settings
      */
     public static void sortContents(List<List<IObject>> contents, Config config) {
+        if (Boolean.TRUE.equals(StaticLayoutContainers.isUseStructTree()) && !config.isReadingOrderSet()) {
+            // The structure tree gives the reading order (#955): --use-struct-tree uses it, so the content is not
+            // sorted again unless --reading-order names a sort.
+            return;
+        }
         String readingOrder = config.getReadingOrder();
 
         // xycut: XY-Cut++ sorting (per-page, stateless — safe to parallelize)

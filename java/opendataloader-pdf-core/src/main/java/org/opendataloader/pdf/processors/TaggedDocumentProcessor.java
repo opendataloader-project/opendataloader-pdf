@@ -99,7 +99,11 @@ public class TaggedDocumentProcessor {
             if (!shouldProcessPage(pageNumber)) {
                 continue;
             }
-            contents.set(pageNumber, processPageText(contents.get(pageNumber)));
+            List<IObject> pageContents = processPageText(contents.get(pageNumber));
+            if (!config.isReadingOrderSet()) {
+                pageContents = withHeadersFirstAndFootersLast(pageContents);
+            }
+            contents.set(pageNumber, pageContents);
             DocumentProcessor.setIDs(contents.get(pageNumber));
         }
         return contents;
@@ -124,6 +128,36 @@ public class TaggedDocumentProcessor {
             }
         }
         result.addAll(processTextBetweenFields(text));
+        return result;
+    }
+
+    /**
+     * Puts the headers of a page at its start and its footers at its end (#955). They are artifacts outside the
+     * structure tree, so the page adds them after its tagged content, and the content keeps the order of the tree
+     * when no reading order is set. The other content outside the tree stays at the end of the page. With a reading
+     * order, the order of the page is the one of earlier versions.
+     */
+    private static List<IObject> withHeadersFirstAndFootersLast(List<IObject> pageContents) {
+        List<IObject> headers = new ArrayList<>();
+        List<IObject> footers = new ArrayList<>();
+        List<IObject> body = new ArrayList<>();
+        for (IObject content : pageContents) {
+            if (content instanceof SemanticHeaderOrFooter) {
+                if (((SemanticHeaderOrFooter) content).getSemanticType() == SemanticType.HEADER) {
+                    headers.add(content);
+                } else {
+                    footers.add(content);
+                }
+            } else {
+                body.add(content);
+            }
+        }
+        if (headers.isEmpty() && footers.isEmpty()) {
+            return pageContents;
+        }
+        List<IObject> result = new ArrayList<>(headers);
+        result.addAll(body);
+        result.addAll(footers);
         return result;
     }
 
