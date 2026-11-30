@@ -498,14 +498,16 @@ public class MarkdownGenerator implements Closeable {
                 markdownWriter.write(MarkdownSyntax.SPACE);
             }
             List<IObject> itemContents = item.getContents();
-            SemanticFormField field = getLeadingField(item);
+            SemanticFormField field = getFieldOfItemWithoutText(item);
             String writtenText;
             if (field != null) {
                 // The item has no text of its own: its field took the label (#952). The field is the task list
-                // item of the list, so it is written in the place of the item text.
+                // item of the list, so it is written in the place of the item text, and the other contents (for
+                // example an image of the bullet) follow it.
                 writtenText = (field.isChecked() ? TASK_CHECKED : TASK_UNCHECKED) + MarkdownSyntax.SPACE
                     + replaceInlineImages(getCorrectMarkdownString(getFormFieldLabel(field)));
-                itemContents = itemContents.subList(1, itemContents.size());
+                itemContents = new ArrayList<>(itemContents);
+                itemContents.remove(field);
             } else {
                 String itemText;
                 if (orderedMarkers != null) {
@@ -774,13 +776,20 @@ public class MarkdownGenerator implements Closeable {
             .replace(MarkdownSyntax.LINE_BREAK, MarkdownSyntax.SPACE);
     }
 
-    /** The field of a list item that has no text line and starts with a field (#952), or null. */
-    private static SemanticFormField getLeadingField(ListItem item) {
-        List<IObject> contents = item.getContents();
-        if (!item.getLines().isEmpty() || contents.isEmpty() || !(contents.get(0) instanceof SemanticFormField)) {
+    /**
+     * The first field of a list item that has no text line, or null (#952). Such an item is in the list only because
+     * it holds a field; another content, such as an image of the bullet, can come before the field.
+     */
+    private static SemanticFormField getFieldOfItemWithoutText(ListItem item) {
+        if (!item.getLines().isEmpty()) {
             return null;
         }
-        return (SemanticFormField) contents.get(0);
+        for (IObject content : item.getContents()) {
+            if (content instanceof SemanticFormField) {
+                return (SemanticFormField) content;
+            }
+        }
+        return null;
     }
 
     protected void writeHeading(SemanticHeading heading) throws IOException {

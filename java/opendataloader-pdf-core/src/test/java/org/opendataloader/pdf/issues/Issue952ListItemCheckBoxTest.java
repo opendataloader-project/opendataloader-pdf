@@ -35,11 +35,15 @@ import org.apache.pdfbox.pdmodel.documentinterchange.taggedpdf.PDPrintFieldAttri
 import org.apache.pdfbox.pdmodel.documentinterchange.taggedpdf.StandardStructureTypes;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.junit.jupiter.api.Test;
 import org.opendataloader.pdf.api.Config;
 import org.opendataloader.pdf.processors.DocumentProcessor;
 import org.opendataloader.pdf.testsupport.TestSamples;
 
+import java.awt.Color;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -123,6 +127,19 @@ class Issue952ListItemCheckBoxTest {
     }
 
     @Test
+    void listItemsWithAnImageBulletAndACheckBoxComeOut() throws IOException {
+        Output output = convert("issue-952-image-bullets",
+            page -> writeList(page, PDPrintFieldAttributeObject.ROLE_CB, true));
+
+        assertThat(output.markdownLines()).as("Markdown lines of a list with image bullets, in order")
+            .containsSubsequence("- [x] Item 1", "- [ ] Item 2", "- Item 3");
+        assertThat(listItems(output.json)).as("list items in the JSON of a list with image bullets").containsExactly(
+            "Item 1 | check box on Item 1",
+            "Item 2 | check box off Item 2",
+            "Item 3 |");
+    }
+
+    @Test
     void aListWithoutFieldsKeepsItsOutput() throws IOException {
         Output output = convert("issue-952-plain-list", Issue952ListItemCheckBoxTest::writePlainList);
 
@@ -140,12 +157,20 @@ class Issue952ListItemCheckBoxTest {
 
     /** A bulleted list: two items with a field (the first is on), then an item with text only. */
     private static void writeList(TaggedPage page, String role) throws IOException {
+        writeList(page, role, false);
+    }
+
+    /**
+     * The list of {@link #writeList(TaggedPage, String)}; with {@code imageBullets}, each bullet is a small image, so
+     * the bullet comes before the field in the contents of the item.
+     */
+    private static void writeList(TaggedPage page, String role, boolean imageBullets) throws IOException {
         PDStructureElement list = page.list();
         float baseline = FIRST_BASELINE;
         String[][] fields = {{"Item 1", "on"}, {"Item 2", null}};
         for (String[] field : fields) {
             PDStructureElement item = page.element(StandardStructureTypes.LI, list);
-            page.bullet(page.element(StandardStructureTypes.LBL, item), baseline);
+            page.bullet(page.element(StandardStructureTypes.LBL, item), baseline, imageBullets);
             PDStructureElement form = page.element(StandardStructureTypes.FORM, item);
             form.getCOSObject().setItem(COSName.A, splitAttributes(role, field[1], field[0]));
             page.control(form, baseline - CONTROL_DROP, PDPrintFieldAttributeObject.ROLE_RB.equals(role), field[1] != null);
@@ -153,7 +178,7 @@ class Issue952ListItemCheckBoxTest {
             baseline -= ITEM_PITCH;
         }
         PDStructureElement item = page.element(StandardStructureTypes.LI, list);
-        page.bullet(page.element(StandardStructureTypes.LBL, item), baseline);
+        page.bullet(page.element(StandardStructureTypes.LBL, item), baseline, imageBullets);
         page.text(page.element("NonStruct", item), TEXT_LEFT, baseline, "Item 3");
     }
 
@@ -239,6 +264,25 @@ class Issue952ListItemCheckBoxTest {
 
         /** A drawn bullet: a filled disc, no text. */
         void bullet(PDStructureElement element, float baseline) throws IOException {
+            bullet(element, baseline, false);
+        }
+
+        /** A bullet: a filled disc, or a small image of a disc. No text. */
+        void bullet(PDStructureElement element, float baseline, boolean image) throws IOException {
+            if (image) {
+                BufferedImage disc = new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB);
+                for (int x = 0; x < 8; x++) {
+                    for (int y = 0; y < 8; y++) {
+                        boolean inside = (x - 3.5) * (x - 3.5) + (y - 3.5) * (y - 3.5) <= 12;
+                        disc.setRGB(x, y, inside ? Color.BLACK.getRGB() : Color.WHITE.getRGB());
+                    }
+                }
+                PDImageXObject xObject = LosslessFactory.createFromImage(document, disc);
+                begin(element);
+                content.drawImage(xObject, BULLET_X - 2.6f, baseline + 0.4f, 5.2f, 5.2f);
+                content.endMarkedContent();
+                return;
+            }
             begin(element);
             circle(BULLET_X, baseline + 3, 2.6f);
             content.fill();
