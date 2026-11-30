@@ -196,7 +196,7 @@ def convert(
         replace_invalid_chars: Replacement character for invalid/unrecognized characters. Default: space
         use_struct_tree: Use PDF structure tree (tagged PDF) for reading order and semantic structure. Output quality depends on tag quality. Takes precedence over --hybrid: when both are set on a tagged PDF, the structure tree is used and the hybrid backend is not called
         table_method: Table detection method. Values: default (border-based), cluster (border + cluster). Default: default
-        reading_order: Reading order algorithm. Values: off, xycut. Default: xycut
+        reading_order: Reading order algorithm. Values: off, xycut. Default: xycut, but with --use-struct-tree on a tagged PDF the order of the structure tree unless this option is set
         markdown_page_separator: Separator between pages in Markdown output. Use %page-number% for page numbers. Default: none
         markdown_with_html: Allow HTML tags inside Markdown output for complex structures such as multi-row-span tables. Implies --format markdown.
         text_page_separator: Separator between pages in text output. Use %page-number% for page numbers. Default: none

@@ -106,7 +106,7 @@ CLI_OPTIONS: List[Dict[str, Any]] = [
         "type": "string",
         "required": False,
         "default": "xycut",
-        "description": "Reading order algorithm. Values: off, xycut. Default: xycut",
+        "description": "Reading order algorithm. Values: off, xycut. Default: xycut, but with --use-struct-tree on a tagged PDF the order of the structure tree unless this option is set",
     },
     {
         "name": "markdown-page-separator",

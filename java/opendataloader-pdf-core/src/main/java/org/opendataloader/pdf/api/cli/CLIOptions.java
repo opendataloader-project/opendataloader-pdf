@@ -137,7 +137,7 @@ public class CLIOptions {
 
     // ===== Reading Order =====
     private static final String READING_ORDER_LONG_OPTION = "reading-order";
-    private static final String READING_ORDER_DESC = "Reading order algorithm. Values: off, xycut. Default: xycut";
+    private static final String READING_ORDER_DESC = "Reading order algorithm. Values: off, xycut. Default: xycut, but with --use-struct-tree on a tagged PDF the order of the structure tree unless this option is set";
 
     // ===== Page Separators =====
     private static final String MARKDOWN_PAGE_SEPARATOR_LONG_OPTION = "markdown-page-separator";
