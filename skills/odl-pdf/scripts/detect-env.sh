@@ -121,17 +121,32 @@ detect_python_env() {
 # ---------------------------------------------------------------------------
 # Python that runs the PATH `opendataloader-pdf`.
 # pipx and `uv tool` install the CLI into an isolated env that the PATH
-# python3 cannot see, so take the interpreter from the CLI's shebang. Falls
-# back to python3/python when there is no Python shebang to read (no CLI on
-# PATH, a Windows .exe launcher, a /bin/sh wrapper, or the Node CLI).
+# python3 cannot see, so take the interpreter from the CLI's shebang, or from
+# line 2 of the /bin/sh wrapper that pip and uv write when the path of that
+# interpreter has a space or is too long for a shebang line. Falls back to
+# python3/python when there is no Python interpreter to read (no CLI on PATH,
+# a Windows .exe launcher, another /bin/sh script, or the Node CLI).
 # ---------------------------------------------------------------------------
 odl_python() {
-  local cli line interp
+  local cli line interp="" wrap="'''exec' "
   cli="$(command -v opendataloader-pdf 2>/dev/null || true)"
   if [[ -n "${cli}" && -f "${cli}" ]]; then
-    # Drop CR (CRLF scripts) and NUL (binary launchers warn otherwise).
-    line="$(head -1 "${cli}" 2>/dev/null | tr -d '\r\000' || true)"
-    if [[ "${line}" == '#!'* ]]; then
+    # Drop CR (CRLF scripts) and NUL (binary launchers warn otherwise). C
+    # locale: under UTF-8, macOS tr prints "Illegal byte sequence" on a binary.
+    line="$(head -1 "${cli}" 2>/dev/null | LC_ALL=C tr -d '\r\000' || true)"
+    if [[ "${line}" == '#!/bin/sh' ]]; then
+      # Line 2: '''exec' "<python>" "$0" "$@" (pip), the same with the path
+      # unquoted (pip, long path), or with '<python>' (uv).
+      line="$(head -2 "${cli}" 2>/dev/null | tail -1 | LC_ALL=C tr -d '\r\000' || true)"
+      if [[ "${line}" == "${wrap}"* ]]; then
+        interp="${line#"${wrap}"}"
+        case "${interp}" in
+          \"*) interp="${interp#\"}"; interp="${interp%%\"*}" ;;
+          \'*) interp="${interp#\'}"; interp="${interp%%\'*}" ;;
+          *)   interp="${interp%% *}" ;;
+        esac
+      fi
+    elif [[ "${line}" == '#!'* ]]; then
       interp="${line#'#!'}"
       # `#!/usr/bin/env python3` or `#!/usr/bin/env -S python3 ...` => python3
       if [[ "${interp}" == */env\ * ]]; then
@@ -139,15 +154,15 @@ odl_python() {
         interp="${interp#-S }"
       fi
       interp="${interp%% *}"
-      case "${interp##*/}" in
-        python*)
-          if command -v "${interp}" &>/dev/null; then
-            printf '%s\n' "${interp}"
-            return
-          fi
-          ;;
-      esac
     fi
+    case "${interp##*/}" in
+      python*)
+        if command -v "${interp}" &>/dev/null; then
+          printf '%s\n' "${interp}"
+          return
+        fi
+        ;;
+    esac
   fi
   if command -v python3 &>/dev/null; then
     echo "python3"

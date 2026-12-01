@@ -115,6 +115,54 @@ jobs:
           echo "$out" | grep -q "^ODL_VERSION=9.9.9$" \
             || { echo "expected ODL_VERSION=9.9.9"; exit 1; }
 
+      - name: detect-env.sh reads the version through the /bin/sh wrapper of pip and uv
+        if: matrix.os != 'windows-latest'
+        run: |
+          tmp=$(mktemp -d)
+          mkdir -p "$tmp/bin"
+          for form in pip-space pip-long uv-space; do
+            case "$form" in
+              pip-long) env="$tmp/$form/$(printf 'l%.0s' $(seq 1 130))/opendataloader-pdf" ;;
+              *)        env="$tmp/$form/Application Support/pipx/venvs/opendataloader-pdf" ;;
+            esac
+            python -m venv "$env"
+            site=$("$env/bin/python" -c "import sysconfig; print(sysconfig.get_path('purelib'))")
+            mkdir -p "$site/opendataloader_pdf-9.9.9.dist-info"
+            printf 'Metadata-Version: 2.1\nName: opendataloader-pdf\nVersion: 9.9.9\n' \
+              > "$site/opendataloader_pdf-9.9.9.dist-info/METADATA"
+            # The /bin/sh wrapper that pip (double quotes, or no quotes) and uv (single quotes)
+            # write when the interpreter path has a space or is too long for a shebang line.
+            case "$form" in
+              pip-space) exec_line="'''exec' \"$env/bin/python\" \"\$0\" \"\$@\"" ;;
+              pip-long)  exec_line="'''exec' $env/bin/python \"\$0\" \"\$@\"" ;;
+              uv-space)  exec_line="'''exec' '$env/bin/python' \"\$0\" \"\$@\"" ;;
+            esac
+            printf "#!/bin/sh\n%s\n' '''\n" "$exec_line" > "$env/bin/opendataloader-pdf"
+            chmod +x "$env/bin/opendataloader-pdf"
+            ln -sf "$env/bin/opendataloader-pdf" "$tmp/bin/opendataloader-pdf"
+            out=$(PATH="$tmp/bin:$PATH" bash skills/odl-pdf/scripts/detect-env.sh)
+            echo "$out" | grep -q "^ODL_VERSION=9.9.9$" \
+              || { echo "expected ODL_VERSION=9.9.9 for the $form wrapper"; echo "$out"; exit 1; }
+          done
+          rm -rf "$tmp"
+          echo "wrapper layouts OK"
+
+      - name: detect-env.sh prints nothing on stderr for a binary CLI on PATH
+        if: matrix.os != 'windows-latest'
+        run: |
+          tmp=$(mktemp -d)
+          cp "$(command -v ls)" "$tmp/opendataloader-pdf"
+          # A UTF-8 locale that this runner has (macOS: en_US.UTF-8; Linux runners may have only C.UTF-8).
+          locales=$(locale -a 2>/dev/null || true)
+          case "$locales" in
+            *en_US.UTF-8*|*en_US.utf8*) loc=en_US.UTF-8 ;;
+            *) loc=C.UTF-8 ;;
+          esac
+          err=$(PATH="$tmp:$PATH" LC_ALL=$loc bash skills/odl-pdf/scripts/detect-env.sh 2>&1 >/dev/null)
+          rm -rf "$tmp"
+          [ -z "$err" ] || { echo "unexpected output on stderr ($loc): $err"; exit 1; }
+          echo "no stderr ($loc)"
+
       # --- hybrid-health.sh (no server running is expected) --------------
       - name: hybrid-health.sh handles no-server gracefully
         run: |
