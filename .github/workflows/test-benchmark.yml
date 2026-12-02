@@ -74,13 +74,6 @@ jobs:
           path: verification/verification-report-ci.txt
           retention-days: 7
 
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v7
-        with:
-          files: java/opendataloader-pdf-core/target/site/jacoco/jacoco.xml
-          fail_ci_if_error: false
-          token: ${{ secrets.CODECOV_TOKEN }}
-
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
