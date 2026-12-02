@@ -16,8 +16,6 @@ on:
         required: true
       MAVEN_GPG_PASSPHRASE:
         required: true
-      HOMEPAGE_SYNC_TOKEN:
-        required: true
   # When run on its own from the Actions tab, the job reads repo secrets directly.
   workflow_dispatch:
 
@@ -25,7 +23,7 @@ jobs:
   preflight:
     runs-on: ubuntu-latest
     permissions:
-      contents: read    # checkout + GitHub repo read (homepage-sync PAT check)
+      contents: read    # checkout
       id-token: write   # mint OIDC tokens for the npm and PyPI checks
     steps:
       - name: Checkout code
@@ -44,4 +42,3 @@ jobs:
           MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
           MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
-          HOMEPAGE_SYNC_TOKEN: ${{ secrets.HOMEPAGE_SYNC_TOKEN }}

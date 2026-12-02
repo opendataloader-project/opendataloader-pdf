@@ -10,7 +10,6 @@
 #             publish token, as `npm publish` does (no npm token is stored)
 #   maven   : Sonatype Central Portal /published (200 vs 401)
 #   gpg     : import key + sign+verify a dummy file with the passphrase
-#   github  : push permission for the homepage-sync PAT on the homepage repo
 #   pypi    : mint a GitHub Actions OIDC token for audience=pypi
 #
 # Secrets are read from the environment ONLY (never script args — they leak via
@@ -32,7 +31,6 @@ NPM_PACKAGE="@opendataloader/pdf"
 NPM_PACKAGE_ESCAPED="@opendataloader%2fpdf"  # the name in a registry URL
 NPM_MIN_VERSION="11.5.1"                     # the first npm with trusted publishing
 NPM_TRUSTED_WORKFLOW=".github/workflows/release.yml"  # as set on npmjs.com
-GH_REPO="opendataloader-project/opendataloader.org"
 PYPI_AUDIENCE="pypi"
 
 # --- result accumulator -----------------------------------------------------
@@ -182,35 +180,7 @@ check_gpg() {
   fi
 }
 
-# --- 4. GitHub PAT (homepage sync) ------------------------------------------
-check_github_repo() {
-  local label="$1" repo="$2"
-  require_env HOMEPAGE_SYNC_TOKEN || { fail "$label"; return; }
-
-  # Token via --header on a stdin config (out of argv). Body carries no secret
-  # (repo metadata); safe to capture. The `permissions` object only appears on
-  # authenticated requests, and .permissions.push is the write-access signal the
-  # docs-sync step needs.
-  local body
-  body="$(curl -sS --config /dev/stdin \
-    -H "Accept: application/vnd.github+json" \
-    "https://api.github.com/repos/${repo}" 2>/dev/null <<EOF || echo '{}'
-header = "Authorization: Bearer ${HOMEPAGE_SYNC_TOKEN}"
-EOF
-)"
-
-  if echo "$body" | jq -e '.permissions.push == true' >/dev/null 2>&1; then
-    pass "$label"
-  else
-    fail "$label (no push access to ${repo})"
-  fi
-}
-
-check_github() {
-  check_github_repo "GitHub PAT -> homepage (HOMEPAGE_SYNC_TOKEN)" "$GH_REPO"
-}
-
-# --- 5. PyPI (OIDC issuance) ------------------------------------------------
+# --- 4. PyPI (OIDC issuance) ------------------------------------------------
 check_pypi() {
   local label="PyPI OIDC (id-token: write)"
   require_env ACTIONS_ID_TOKEN_REQUEST_URL || { fail "$label (no id-token permission)"; return; }
@@ -290,7 +260,6 @@ main() {
   check_npm    || true
   check_maven  || true
   check_gpg    || true
-  check_github || true
   check_pypi   || true
 
   echo "------------------------------------------------"
