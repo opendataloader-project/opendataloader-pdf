@@ -29,14 +29,13 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    # Explicit pass-through (least privilege) — only the 5 secrets preflight uses.
+    # Explicit pass-through (least privilege) — only the 4 secrets preflight uses.
     # npm needs none: it publishes with trusted publishing (OIDC).
     secrets:
       MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
       MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
       MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}
       MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
-      HOMEPAGE_SYNC_TOKEN: ${{ secrets.HOMEPAGE_SYNC_TOKEN }}
 
   release:
     needs: preflight
@@ -232,63 +231,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # Siblings, both gated on a release that published everything. Neither is a
-  # step of that job any more: as steps, whichever ran first could skip the
-  # other by failing, and the bump's `actions: write` sat in a job holding
-  # every deploy credential.
-  docs:
-    needs: release
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read   # the docs go to the homepage repository, not to this one
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-
-      - name: Generate reference docs
-        run: |
-          mkdir -p content/docs/reference
-          node scripts/generate-options.mjs
-          node scripts/generate-schema.mjs
-
-      # A first-party checkout rather than a third-party push action: the
-      # token then reaches only GitHub's own code, as a header instead of in
-      # a clone URL, and the post-job step removes it.
-      - name: Check out homepage
-        uses: actions/checkout@v7
-        with:
-          repository: 'opendataloader-project/opendataloader.org'
-          # develop is where site work lands before fast-forwarding into
-          # staging, then main; only those two deploy.
-          ref: 'develop'
-          token: ${{ secrets.HOMEPAGE_SYNC_TOKEN }}
-          path: homepage
-
-      - name: Push reference docs to homepage
-        working-directory: homepage
-        run: |
-          target=apps/web/content/docs/reference
-          rm -rf "$target"
-          cp -R ../content/docs/reference "$target"
-          git add -A "$target"
-          if git diff --cached --quiet; then
-            echo "Reference docs unchanged; nothing to push."
-            exit 0
-          fi
-          git config user.name opendataloader-bot
-          git config user.email open.dataloader@hancom.com
-          git commit -q -m "docs(reference): sync from opendataloader-pdf ${GITHUB_REF_NAME}" \
-            -m "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}"
-          # Site work also lands on develop, so it may have moved since the checkout.
-          git push origin HEAD || { git pull -q --rebase origin develop && git push origin HEAD; }
-
+  # A job of its own, not a step of release: the bump's `actions: write` would
+  # otherwise sit in a job holding every deploy credential.
+  #
   # Without this, the next push to main would republish a snapshot under a
   # coordinate that is now a release. After the publishes, never before: a bump
   # ahead of a failed deploy would leave main claiming a release that does not
