@@ -91,6 +91,21 @@ class Issue958OverprintedGlyphsTest {
         assertHeadingOnce(text);
     }
 
+    /**
+     * The heading is one text array that draws each glyph two times: the array moves back, draws the glyph again
+     * 0.24 pt to the right, and moves back to the end of the first copy. The start of each second copy is then the
+     * end of the first copy.
+     */
+    @Test
+    void headingDrawnTwiceInOneTextArrayIsOutputOnce() throws IOException {
+        String text = convert("one-array", content -> {
+            drawTwoCopiesInOneTextArray(content, HEADING, LEFT, HEADING_BASELINE);
+            drawBody(content);
+        });
+
+        assertHeadingOnce(text);
+    }
+
     /** Guard: text drawn one time keeps each glyph, also the same glyphs next to each other ("ll", "ee", "..."). */
     @Test
     void textDrawnOnceKeepsSameGlyphsNextToEachOther() throws IOException {
@@ -158,6 +173,23 @@ class Issue958OverprintedGlyphsTest {
             }
             glyphX += glyphWidth;
         }
+        content.endText();
+    }
+
+    private static void drawTwoCopiesInOneTextArray(PDPageContentStream content, String text, float x, float y)
+        throws IOException {
+        List<Object> array = new ArrayList<>();
+        for (int i = 0; i < text.length(); i++) {
+            String glyph = text.substring(i, i + 1);
+            array.add(glyph);
+            array.add((width(glyph, HEADING_SIZE) - OFFSET) * 1000 / HEADING_SIZE);
+            array.add(glyph);
+            array.add(OFFSET * 1000 / HEADING_SIZE);
+        }
+        content.beginText();
+        content.setFont(FONT, HEADING_SIZE);
+        content.newLineAtOffset(x, y);
+        content.showTextWithPositioning(array.toArray());
         content.endText();
     }
 

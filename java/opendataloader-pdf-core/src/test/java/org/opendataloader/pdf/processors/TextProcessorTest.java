@@ -23,6 +23,7 @@ import org.verapdf.wcag.algorithms.entities.content.TextChunk;
 import org.verapdf.wcag.algorithms.entities.geometry.BoundingBox;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public class TextProcessorTest {
@@ -101,6 +102,22 @@ public class TextProcessorTest {
         TextProcessor.removeSameTextChunks(contents);
         contents = DocumentProcessor.removeNullObjectsFromList(contents);
         Assertions.assertEquals(1, contents.size());
+    }
+
+    @Test
+    public void testRemoveSameTextChunksKeepsTheStartOfAGlyphDrawnTwiceInOneTextArray() {
+        // "AA" in one text array: the second A is 0.24 pt to the right of the first A, after a move back. The
+        // glyph ends are 80 and 80.24, and the start of the second A is the end of the first A.
+        List<IObject> contents = new ArrayList<>();
+        contents.add(new TextChunk(new BoundingBox(1, 72.0, 700.0, 80.24, 710.0), "AA", "Helvetica", 10, 400, 0,
+            702.0, new double[]{0}, Arrays.asList(72.0, 80.0, 80.24), 0));
+        TextProcessor.removeSameTextChunks(contents);
+        contents = DocumentProcessor.removeNullObjectsFromList(contents);
+        Assertions.assertEquals(1, contents.size());
+        TextChunk textChunk = (TextChunk) contents.get(0);
+        Assertions.assertTrue(textChunk.getValue().startsWith("A"), "the glyph is lost: " + textChunk.getValue());
+        Assertions.assertEquals(72.0, textChunk.getLeftX(), 0.001,
+            "the text lost the start of its glyph: " + textChunk.getLeftX());
     }
 
     @Test
