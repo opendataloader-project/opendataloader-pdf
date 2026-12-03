@@ -145,42 +145,40 @@ public class TextProcessor {
     }
 
     /**
-     * Removes each glyph that the same character, in the same font and font size, draws again later at almost the
-     * same place. Some PDFs draw the glyphs of a text again, a small distance away, to make the text look bold. When
-     * they put the copies in other groups of glyphs, no two text chunks are the same. The copy that is drawn last
-     * stays, because it is on top of the others. A text chunk that loses some of its glyphs is cut into the parts
-     * that stay.
+     * Removes each glyph that the same character, in the same font and font size, drew before at almost the same
+     * place. Some PDFs draw the glyphs of a text again, a small distance away, to make the text look bold. When they
+     * put the copies in other groups of glyphs, no two text chunks are the same. A text chunk that loses some of its
+     * glyphs is cut into the parts that stay.
      *
      * <p>The comparison uses the end of each glyph: after a move back in a text array, the start of a glyph is the
-     * end of the glyph before it.
+     * end of the glyph before it. For the same reason, the first copy stays: a later copy can have a wrong start.
      */
     private static void removeOverprintedGlyphs(List<IObject> contents) {
-        Map<String, List<Glyph>> laterGlyphs = new HashMap<>();
+        Map<String, List<Glyph>> drawnGlyphs = new HashMap<>();
         List<IObject> result = new ArrayList<>(contents.size());
-        for (int objectIndex = contents.size() - 1; objectIndex >= 0; objectIndex--) {
-            IObject object = contents.get(objectIndex);
+        for (IObject object : contents) {
             if (!(object instanceof TextChunk) || !hasGlyphCoordinates((TextChunk) object)) {
                 result.add(object);
                 continue;
             }
             TextChunk textChunk = (TextChunk) object;
-            int partEnd = textChunk.getValue().length();
-            for (int index = partEnd - 1; index >= 0; index--) {
+            String value = textChunk.getValue();
+            int partStart = 0;
+            for (int index = 0; index < value.length(); index++) {
                 Glyph glyph = new Glyph(textChunk, index);
-                if (glyph.isDrawnAgainIn(laterGlyphs)) {
-                    if (index + 1 < partEnd) {
-                        result.add(TextChunk.getTextChunk(textChunk, index + 1, partEnd));
+                if (glyph.isDrawnIn(drawnGlyphs)) {
+                    if (partStart < index) {
+                        result.add(TextChunk.getTextChunk(textChunk, partStart, index));
                     }
-                    partEnd = index;
+                    partStart = index + 1;
                 } else {
-                    glyph.addTo(laterGlyphs);
+                    glyph.addTo(drawnGlyphs);
                 }
             }
-            if (partEnd > 0) {
-                result.add(TextChunk.getTextChunk(textChunk, 0, partEnd));
+            if (partStart < value.length()) {
+                result.add(TextChunk.getTextChunk(textChunk, partStart, value.length()));
             }
         }
-        Collections.reverse(result);
         contents.clear();
         contents.addAll(result);
     }
@@ -216,7 +214,7 @@ public class TextProcessor {
             this.cellY = (long) Math.floor(baseLine / cellSize);
         }
 
-        private boolean isDrawnAgainIn(Map<String, List<Glyph>> drawnGlyphs) {
+        private boolean isDrawnIn(Map<String, List<Glyph>> drawnGlyphs) {
             for (long x = cellX - 1; x <= cellX + 1; x++) {
                 for (long y = cellY - 1; y <= cellY + 1; y++) {
                     for (Glyph other : drawnGlyphs.getOrDefault(getCellKey(x, y), Collections.emptyList())) {
