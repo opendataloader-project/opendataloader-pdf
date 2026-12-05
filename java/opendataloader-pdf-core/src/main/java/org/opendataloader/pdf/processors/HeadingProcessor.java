@@ -76,7 +76,8 @@ public class HeadingProcessor {
                 continue;
             }
             
-            boolean isIeeeSection = BulletedParagraphUtils.isIeeeSectionTitle(textNode.getFirstLine());
+            boolean isIeeeSection = textNode.getLinesNumber() == 1
+                    && BulletedParagraphUtils.isIeeeSectionTitle(textNode.getFirstLine());
             boolean isConsecutiveList = isConsecutiveSameStyleList(prevNode, textNode) || isConsecutiveSameStyleList(textNode, nextNode);
 
             if (isIeeeSection && !isConsecutiveList) {
@@ -152,10 +153,7 @@ public class HeadingProcessor {
             TableBorderCell cell = textBlock.getCell(0, 0);
             List<SemanticTextNode> cellTextNodes = getTextNodesFromContents(cell.getContents());
             if (cellTextNodes.size() == 1) {
-                SemanticTextNode cellNode = cellTextNodes.get(0);
-                if (BulletedParagraphUtils.isIeeeSectionTitle(cellNode.getFirstLine())) {
-                    processContent(textNodes, cellNode, textNodeStatistics, possibleHeadingsInList);
-                }
+                processContent(textNodes, cellTextNodes.get(0), textNodeStatistics, possibleHeadingsInList);
             }
         } else if (content instanceof PDFList) {
             PDFList list = (PDFList) content;
@@ -206,11 +204,7 @@ public class HeadingProcessor {
             if (content instanceof TableBorder) {
                 TableBorder table = (TableBorder) content;
                 if (table.isTextBlock()) {
-                    List<IObject> textBlockContents = table.getCell(0, 0).getContents();
-                    List<SemanticTextNode> cellNodes = getTextNodesFromContents(textBlockContents);
-                    if (cellNodes.size() == 1 && BulletedParagraphUtils.isIeeeSectionTitle(cellNodes.get(0).getFirstLine())) {
-                        setHeadings(textBlockContents);
-                    }
+                    setHeadings(table.getCell(0, 0).getContents());
                 }
             }
         }
@@ -220,18 +214,15 @@ public class HeadingProcessor {
         return line.getValue() != null ? line.getValue().trim() : "";
     }
 
-    /**
-     * Checks if two consecutive text nodes form an ordered list of the exact same numbering style.
-     *
-     * @param textNode the current text node
-     * @param nextNode the next text node
-     * @return true if both nodes share the same section title numbering style, false otherwise
-     */
     private static boolean isConsecutiveSameStyleList(SemanticTextNode textNode, SemanticTextNode nextNode) {
         if (textNode == null || nextNode == null) return false;
         TextLine line1 = textNode.getFirstLine();
         TextLine line2 = nextNode.getFirstLine();
         if (line1 == null || line2 == null) return false;
+
+        if (Math.abs(line1.getFontSize() - line2.getFontSize()) > 0.5) {
+            return false;
+        }
 
         if (BulletedParagraphUtils.isIeeeSectionTitle(line1) && BulletedParagraphUtils.isIeeeSectionTitle(line2)) {
             String val1 = extractHeadingNumber(line1);
@@ -262,13 +253,6 @@ public class HeadingProcessor {
         return false;
     }
 
-    /**
-     * Checks if a text node is a decorative drop cap fragment (1–2 characters followed by uppercase continuation text).
-     *
-     * @param node the text node to check
-     * @param nextNode the following text node in layout order
-     * @return true if the node is a decorative drop cap fragment, false otherwise
-     */
     private static boolean isDropCap(SemanticTextNode node, SemanticTextNode nextNode) {
         if (node == null || nextNode == null) {
             return false;
@@ -322,12 +306,6 @@ public class HeadingProcessor {
         return uppercasePrefix >= 3;
     }
 
-    /**
-     * Checks if a text node is a mathematical equation or formula line.
-     *
-     * @param node the text node to check
-     * @return true if the node is an equation or formula, false otherwise
-     */
     private static boolean isEquation(SemanticTextNode node) {
         String value = node.getValue();
         if (value == null) return false;
@@ -338,6 +316,7 @@ public class HeadingProcessor {
 
         boolean hasMathSymbols = containsMathOperators(trimmed);
 
+        boolean hasArithmeticOrMathOps = containsArithmeticOrMathOperators(trimmed);
         boolean hasSubOrSuperScript = trimmed.contains("_") || trimmed.contains("^") || trimmed.contains("ˆ")
                 || (trimmed.contains("[") && trimmed.contains("]"));
 
@@ -349,7 +328,7 @@ public class HeadingProcessor {
                 || trimmed.contains("≤") || trimmed.contains("≥") || trimmed.contains("≠")
                 || trimmed.contains("∝") || trimmed.contains("∈") || trimmed.contains("→") || trimmed.contains("⇒");
 
-        if (hasEqualityRelation && (hasMathSymbols || hasSubOrSuperScript)
+        if (hasEqualityRelation && (hasArithmeticOrMathOps || hasSubOrSuperScript)
                 && !BulletedParagraphUtils.isIeeeSectionTitle(node.getFirstLine())) {
             return true;
         }
@@ -357,12 +336,16 @@ public class HeadingProcessor {
         return false;
     }
 
-    /**
-     * Checks if a text string contains mathematical operators or Greek letters.
-     *
-     * @param text the text string to check
-     * @return true if the string contains math operators or Greek characters, false otherwise
-     */
+    private static boolean containsArithmeticOrMathOperators(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if ((c >= '\u2200' && c <= '\u22FF') || c == '+' || c == '±' || c == '×' || c == '÷') {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean containsMathOperators(String text) {
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
@@ -374,13 +357,6 @@ public class HeadingProcessor {
         return false;
     }
 
-    /**
-     * Checks if a text node belongs to a table structure using parser table metadata,
-     * horizontal chunk gap alignment, and column header notation.
-     *
-     * @param node the text node to check
-     * @return true if the node is part of a table or multi-column layout, false otherwise
-     */
     private static boolean isTableContent(SemanticTextNode node) {
         if (node == null) {
             return false;
@@ -395,7 +371,6 @@ public class HeadingProcessor {
             return false;
         }
 
-        // 2. Document layout check: multi-column line with horizontal gap > fontSize * 1.0 between adjacent chunks
         List<TextChunk> chunks = firstLine.getTextChunks();
         if (chunks != null && chunks.size() >= 2) {
             double fontSize = firstLine.getFontSize();
@@ -412,14 +387,13 @@ public class HeadingProcessor {
             }
         }
 
-        // 3. Tabular column header notation & metric token check
         String val = node.getValue();
         if (val != null) {
             String[] words = val.trim().split("\\s+");
             if (words.length >= 3) {
                 int metricTokens = 0;
                 for (String w : words) {
-                    if (w.contains("@") || w.contains("%") || w.contains("±") || w.matches("^[A-Z][a-z]+\\.$")) {
+                    if (w.contains("@") || w.contains("%") || w.contains("±")) {
                         metricTokens++;
                     }
                 }

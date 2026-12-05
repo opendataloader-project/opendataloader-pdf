@@ -38,27 +38,15 @@ public class BulletedParagraphUtils {
     /** Regular expression for Korean chapter patterns like 제1장, 제2조, 제3절. */
     public static final String KOREAN_CHAPTER_REGEX = "^(제\\d+[장조절])";
 
-    /**
-     * Roman numeral section title: "I. INTRODUCTION", "III. METHODOLOGY", etc.
-     */
     private static final Pattern ROMAN_SECTION_PATTERN =
             Pattern.compile("^(XII|VIII|VII|XI|VI|IV|IX|III|II|X|V|I)\\.\\s+[A-Za-z0-9].*$");
 
-    /**
-     * Alpha subsection title: "A. Network Architecture", "B. Experimental Results", etc.
-     */
     private static final Pattern ALPHA_SUBSECTION_PATTERN =
             Pattern.compile("^[A-Z]\\.\\s+[A-Za-z0-9].*$");
 
-    /**
-     * Numeric section title: "1. Introduction", "2. Related Work", "1.1 Overview", etc.
-     */
     private static final Pattern NUMERIC_SECTION_PATTERN =
             Pattern.compile("^(\\d+\\.|\\d+\\.\\d+|\\d+\\))\\s+[A-Za-z0-9].*$");
 
-    /**
-     * Standard unnumbered major section headers across academic papers and technical reports.
-     */
     private static final Pattern STANDARD_SECTION_NAMES_PATTERN =
             Pattern.compile("^(ABSTRACT|INTRODUCTION|RELATED WORK|BACKGROUND|PRELIMINARIES|METHOD|METHODOLOGY|MODEL|PROPOSED APPROACH|EXPERIMENTS|EXPERIMENTAL SETUP|RESULTS|DISCUSSION|EVALUATION|LIMITATIONS|CONCLUSION|CONCLUSIONS|FUTURE WORK|REFERENCES|BIBLIOGRAPHY|APPENDIX|APPENDICES|ACKNOWLEDGMENT|ACKNOWLEDGMENTS)\\s*[:\\.\\-—–]?$", Pattern.CASE_INSENSITIVE);
 
@@ -123,24 +111,15 @@ public class BulletedParagraphUtils {
 
         return ROMAN_SECTION_PATTERN.matcher(val).matches()
             || ALPHA_SUBSECTION_PATTERN.matcher(val).matches()
-            || NUMERIC_SECTION_PATTERN.matcher(val).matches()
             || STANDARD_SECTION_NAMES_PATTERN.matcher(val).matches();
     }
 
-    /**
-     * Checks if a text string is an author affiliation or contact metadata line (e.g. emails, web links, or author address blocks).
-     *
-     * @param text the text string to check
-     * @return true if the text contains email, URL, or author list metadata, false otherwise
-     */
     private static boolean isAuthorAffiliationLine(String text) {
         if (text == null) return false;
         String trimmed = text.trim();
-        // Email address or URL in line (e.g. {user1, user2}@domain.edu or https://...)
         if (trimmed.contains("@") || trimmed.toLowerCase().contains("http:") || trimmed.toLowerCase().contains("https:")) {
             return true;
         }
-        // Short or long comma-delimited author lists with initials (e.g. "A. Smith, B. Jones")
         if (trimmed.contains(",")) {
             String[] parts = trimmed.split(",");
             if (parts.length >= 2) {
@@ -156,7 +135,6 @@ public class BulletedParagraphUtils {
                 }
             }
         }
-        // Long author block lines with multiple comma-separated names and affiliations
         if (trimmed.length() > 100 && trimmed.chars().filter(ch -> ch == ',').count() >= 3) {
             return true;
         }
