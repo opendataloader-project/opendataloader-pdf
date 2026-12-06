@@ -522,9 +522,17 @@ public class MarkdownGenerator implements Closeable {
                 writtenText = replaceInlineImages(getCorrectMarkdownString(itemText));
             }
             markdownWriter.write(writtenText);
-            writeLineBreak();
+            // In a table cell, the cell separates its contents, so a list does not end with a line break of its
+            // own: one after its last item, or after the contents of that item, ended the cell with <br>.
+            boolean lastInCell = isInsideTable() && index == items.size() - 1;
+            boolean hasContents = lastInCell
+                ? itemContents.stream().anyMatch(this::isSupportedContent)
+                : !itemContents.isEmpty();
+            if (!lastInCell || hasContents) {
+                writeLineBreak();
+            }
 
-            if (!itemContents.isEmpty()) {
+            if (hasContents) {
                 writeLineBreak();
                 // CommonMark keeps a block in the item only when it is indented to the start of the item text.
                 // Only the nested lists before the first other block are indented: the list processor can give
@@ -539,7 +547,7 @@ public class MarkdownGenerator implements Closeable {
                         indentingWriter.outdent();
                     }
                 }
-                writeContents(itemContents.subList(nestedLists, itemContents.size()), false);
+                writeContents(itemContents.subList(nestedLists, itemContents.size()), lastInCell);
             }
         }
         if (delimiter != null) {
