@@ -739,14 +739,17 @@ public class MarkdownGenerator implements Closeable {
 
     protected void writeContents(List<IObject> contents, boolean isTable) throws IOException {
         boolean wroteAnyContent = false;
-        for (int i = 0; i < contents.size(); i++) {
-            IObject content = contents.get(i);
+        for (IObject content : contents) {
             if (!isSupportedContent(content)) {
                 continue;
             }
+            // In a table cell, a separator goes only between two written contents. A content that is
+            // left out at the end of the cell, such as an image when images are off, left a trailing <br><br>.
+            if (isTable && wroteAnyContent) {
+                writeContentsSeparator();
+            }
             this.write(content);
-            boolean isLastContent = i == contents.size() - 1;
-            if (!isTable || !isLastContent) {
+            if (!isTable) {
                 writeContentsSeparator();
             }
             wroteAnyContent = true;
