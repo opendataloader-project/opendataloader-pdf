@@ -240,6 +240,75 @@ public class MarkdownTableTest {
         assertTrue(row1Line.contains("C"), "Row 1 should contain 'C'. Got: " + row1Line);
     }
 
+    /**
+     * A text block in a table cell, as the box around the strategies of a policy summary, is a one-cell table in
+     * the cell. Its rows and separator row were written on lines of their own and split the outer row.
+     */
+    @Test
+    void testTextBlockInCellStaysInTheRow() throws IOException {
+        TableBorder textBlock = singleRowTable(new String[]{"Inner"});
+        TableBorderCell header = new TableBorderCell(0, 0, 1, 1, null);
+        addTextContent(header, "Strategies");
+        TableBorderCell cell = new TableBorderCell(1, 0, 1, 1, null);
+        cell.addContentObject(textBlock);
+        addTextContent(cell, "After");
+        TableBorder table = singleColumnTable(header, cell);
+
+        String[] lines = generateMarkdownTable(table).split("\n");
+
+        assertArrayEquals(new String[]{"|Strategies|", "|---|", "|Inner<br><br>After|"}, lines);
+    }
+
+    /**
+     * The cells of a table in a table cell are written in row order, separated as the contents of a cell are, so
+     * the outer table keeps one line per row and one separator row.
+     */
+    @Test
+    void testTableInCellKeepsItsCellsInTheOuterCell() throws IOException {
+        TableBorderCell innerA = new TableBorderCell(0, 0, 1, 1, null);
+        addTextContent(innerA, "A");
+        TableBorderCell innerB = new TableBorderCell(0, 1, 1, 1, null);
+        addTextContent(innerB, "B");
+        TableBorderRow innerRow0 = new TableBorderRow(0, 2, null);
+        innerRow0.getCells()[0] = innerA;
+        innerRow0.getCells()[1] = innerB;
+        TableBorderCell innerC = new TableBorderCell(1, 0, 1, 2, null);
+        addTextContent(innerC, "C");
+        TableBorderRow innerRow1 = new TableBorderRow(1, 2, null);
+        innerRow1.getCells()[0] = innerC;
+        innerRow1.getCells()[1] = innerC; // colspan duplicate
+        TableBorder inner = new TableBorder(null, new TableBorderRow[]{innerRow0, innerRow1}, 2, 2);
+
+        TableBorderCell header = new TableBorderCell(0, 0, 1, 1, null);
+        addTextContent(header, "H");
+        TableBorderCell cell = new TableBorderCell(1, 0, 1, 1, null);
+        cell.addContentObject(inner);
+        TableBorder table = singleColumnTable(header, cell);
+
+        String[] lines = generateMarkdownTable(table).split("\n");
+
+        assertArrayEquals(new String[]{"|H|", "|---|", "|A<br><br>B<br><br>C|"}, lines);
+    }
+
+    private TableBorder singleRowTable(String[] texts) {
+        TableBorderRow row = new TableBorderRow(0, texts.length, null);
+        for (int i = 0; i < texts.length; i++) {
+            TableBorderCell cell = new TableBorderCell(0, i, 1, 1, null);
+            addTextContent(cell, texts[i]);
+            row.getCells()[i] = cell;
+        }
+        return new TableBorder(null, new TableBorderRow[]{row}, 1, texts.length);
+    }
+
+    private TableBorder singleColumnTable(TableBorderCell... cells) {
+        TableBorderRow[] rows = new TableBorderRow[cells.length];
+        for (int i = 0; i < cells.length; i++) {
+            rows[i] = new TableBorderRow(i, 1, null);
+            rows[i].getCells()[0] = cells[i];
+        }
+        return new TableBorder(null, rows, cells.length, 1);
+    }
+
     private void addTextContent(TableBorderCell cell, String text) {
         TextChunk chunk = new TextChunk(text);
         TextLine line = new TextLine(chunk);

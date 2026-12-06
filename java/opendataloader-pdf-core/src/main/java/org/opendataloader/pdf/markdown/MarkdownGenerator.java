@@ -709,6 +709,10 @@ public class MarkdownGenerator implements Closeable {
 
 
     protected void writeTable(TableBorder table) throws IOException {
+        if (isInsideTable()) {
+            writeTableInCell(table);
+            return;
+        }
         enterTable();
         for (int rowNumber = 0; rowNumber < table.getNumberOfRows(); rowNumber++) {
             TableBorderRow row = table.getRow(rowNumber);
@@ -733,6 +737,41 @@ public class MarkdownGenerator implements Closeable {
                 }
                 markdownWriter.write(MarkdownSyntax.LINE_BREAK);
             }
+        }
+        leaveTable();
+    }
+
+    /**
+     * Writes a table, or a text block, that is in a cell of another table. A row of a Markdown table is one line,
+     * so the rows and the separator row of a table in a cell would end the row of the outer table and split its
+     * cell. The contents of the cells of the inner table are written instead, in row order, separated as the
+     * contents of a cell are.
+     *
+     * @param table The table in a table cell
+     */
+    protected void writeTableInCell(TableBorder table) throws IOException {
+        enterTable();
+        boolean wroteCell = false;
+        for (int rowNumber = 0; rowNumber < table.getNumberOfRows(); rowNumber++) {
+            TableBorderRow row = table.getRow(rowNumber);
+            for (int colNumber = 0; colNumber < table.getNumberOfColumns(); colNumber++) {
+                TableBorderCell cell = row.getCell(colNumber);
+                if (cell.getRowNumber() != rowNumber || cell.getColNumber() != colNumber) {
+                    continue;
+                }
+                List<IObject> cellContents = cell.getContents();
+                if (cellContents.stream().noneMatch(this::isSupportedContent)) {
+                    continue;
+                }
+                if (wroteCell) {
+                    writeContentsSeparator();
+                }
+                writeContents(cellContents, true);
+                wroteCell = true;
+            }
+        }
+        if (!wroteCell) {
+            writeSpace();
         }
         leaveTable();
     }
