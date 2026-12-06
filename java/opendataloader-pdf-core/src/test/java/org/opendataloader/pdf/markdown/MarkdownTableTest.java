@@ -21,6 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.opendataloader.pdf.api.Config;
 import org.verapdf.wcag.algorithms.semanticalgorithms.containers.StaticContainers;
 import org.verapdf.wcag.algorithms.entities.SemanticParagraph;
+import org.verapdf.wcag.algorithms.entities.content.ImageChunk;
 import org.verapdf.wcag.algorithms.entities.content.TextChunk;
 import org.verapdf.wcag.algorithms.entities.content.TextColumn;
 import org.verapdf.wcag.algorithms.entities.content.TextLine;
@@ -290,6 +291,35 @@ public class MarkdownTableTest {
         assertArrayEquals(new String[]{"|H|", "|---|", "|A<br><br>B<br><br>C|"}, lines);
     }
 
+    /**
+     * A cell of a table in a table cell that ends with content that is not written, as a picture with image output
+     * off, gets no separator of its own: only one separator stands between it and the next cell.
+     */
+    @Test
+    void testTableInCellSkipsUnwrittenContentBetweenCells() throws IOException {
+        TableBorderCell innerA = new TableBorderCell(0, 0, 1, 1, null);
+        addTextContent(innerA, "A");
+        innerA.addContentObject(new ImageChunk(new BoundingBox(0, 0, 0, 10, 10)));
+        TableBorderCell innerB = new TableBorderCell(0, 1, 1, 1, null);
+        addTextContent(innerB, "B");
+        TableBorderRow innerRow = new TableBorderRow(0, 2, null);
+        innerRow.getCells()[0] = innerA;
+        innerRow.getCells()[1] = innerB;
+        TableBorder inner = new TableBorder(null, new TableBorderRow[]{innerRow}, 1, 2);
+
+        TableBorderCell header = new TableBorderCell(0, 0, 1, 1, null);
+        addTextContent(header, "H");
+        TableBorderCell cell = new TableBorderCell(1, 0, 1, 1, null);
+        cell.addContentObject(inner);
+        TableBorder table = singleColumnTable(header, cell);
+
+        Config config = new Config();
+        config.setImageOutput(Config.IMAGE_OUTPUT_OFF);
+        String[] lines = generateMarkdownTable(table, config).split("\n");
+
+        assertArrayEquals(new String[]{"|H|", "|---|", "|A<br><br>B|"}, lines);
+    }
+
     private TableBorder singleRowTable(String[] texts) {
         TableBorderRow row = new TableBorderRow(0, texts.length, null);
         for (int i = 0; i < texts.length; i++) {
@@ -319,9 +349,12 @@ public class MarkdownTableTest {
     }
 
     private String generateMarkdownTable(TableBorder table) throws IOException {
+        return generateMarkdownTable(table, new Config());
+    }
+
+    private String generateMarkdownTable(TableBorder table, Config config) throws IOException {
         File dummyPdf = tempDir.resolve("test.pdf").toFile();
         Files.createFile(dummyPdf.toPath());
-        Config config = new Config();
         config.setOutputFolder(tempDir.toString());
         config.setGenerateMarkdown(true);
 

@@ -759,8 +759,14 @@ public class MarkdownGenerator implements Closeable {
                 if (cell.getRowNumber() != rowNumber || cell.getColNumber() != colNumber) {
                     continue;
                 }
-                List<IObject> cellContents = cell.getContents();
-                if (cellContents.stream().noneMatch(this::isSupportedContent)) {
+                // -- only what is written, so no separator follows content that is not --
+                List<IObject> cellContents = new ArrayList<>();
+                for (IObject content : cell.getContents()) {
+                    if (isSupportedContent(content)) {
+                        cellContents.add(content);
+                    }
+                }
+                if (cellContents.isEmpty()) {
                     continue;
                 }
                 if (wroteCell) {
