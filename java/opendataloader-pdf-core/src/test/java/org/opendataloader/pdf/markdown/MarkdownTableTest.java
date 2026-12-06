@@ -339,6 +339,46 @@ public class MarkdownTableTest {
         return new TableBorder(null, rows, cells.length, 1);
     }
 
+    /**
+     * A "|" in the text of a cell, as in "json | markdown" in a table of option values, ended the cell: the row had
+     * more cells than the header, and a viewer dropped or shifted the last ones.
+     */
+    @Test
+    void testPipeInCellTextIsEscaped() throws IOException {
+        TableBorderCell cell00 = new TableBorderCell(0, 0, 1, 1, null);
+        addTextContent(cell00, "Values");
+        TableBorderCell cell01 = new TableBorderCell(0, 1, 1, 1, null);
+        addTextContent(cell01, "Default");
+        TableBorderRow row0 = new TableBorderRow(0, 2, null);
+        row0.getCells()[0] = cell00;
+        row0.getCells()[1] = cell01;
+        TableBorderCell cell10 = new TableBorderCell(1, 0, 1, 1, null);
+        addTextContent(cell10, "json | markdown");
+        TableBorderCell cell11 = new TableBorderCell(1, 1, 1, 1, null);
+        addTextContent(cell11, "json");
+        TableBorderRow row1 = new TableBorderRow(1, 2, null);
+        row1.getCells()[0] = cell10;
+        row1.getCells()[1] = cell11;
+        TableBorder table = new TableBorder(null, new TableBorderRow[]{row0, row1}, 2, 2);
+
+        String[] lines = generateMarkdownTable(table).split("\n");
+
+        assertEquals("|json \\| markdown|json|", lines[2]);
+    }
+
+    /** Outside a table a "|" is text and stays as it is. */
+    @Test
+    void testPipeOutsideTableIsNotEscaped() throws IOException {
+        File dummyPdf = tempDir.resolve("test.pdf").toFile();
+        Files.createFile(dummyPdf.toPath());
+        Config config = new Config();
+        config.setOutputFolder(tempDir.toString());
+        config.setGenerateMarkdown(true);
+        try (MarkdownGenerator generator = new MarkdownGenerator(dummyPdf, config)) {
+            assertEquals("json | markdown", generator.getCorrectMarkdownString("json | markdown"));
+        }
+    }
+
     private void addTextContent(TableBorderCell cell, String text) {
         TextChunk chunk = new TextChunk(text);
         TextLine line = new TextLine(chunk);

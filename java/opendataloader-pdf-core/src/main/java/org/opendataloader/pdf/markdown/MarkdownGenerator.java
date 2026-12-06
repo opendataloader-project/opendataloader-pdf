@@ -106,6 +106,8 @@ public class MarkdownGenerator implements Closeable {
     /** The GFM task list marker of a check box or a radio button that is on, and of one that is not (#929). */
     private static final String TASK_CHECKED = "[x]";
     private static final String TASK_UNCHECKED = "[ ]";
+    /** A "|" in the text of a pipe table cell, escaped so that it does not end the cell. */
+    private static final String ESCAPED_TABLE_COLUMN_SEPARATOR = "\\" + MarkdownSyntax.TABLE_COLUMN_SEPARATOR;
     private static final char INLINE_IMAGE = '\uFDD0';
     /**
      * An image in a line is at most this many times as high as the font size of the line. A line that is higher
@@ -894,11 +896,23 @@ public class MarkdownGenerator implements Closeable {
         if (value == null) {
             return "";
         }
-        return value
+        String escaped = value
             .replace("\u0000", "")
             .replace("&", "&amp;")
             .replace("<", "&lt;")
             .replace(">", "&gt;");
+        if (isInsidePipeTable()) {
+            escaped = escaped.replace(MarkdownSyntax.TABLE_COLUMN_SEPARATOR, ESCAPED_TABLE_COLUMN_SEPARATOR);
+        }
+        return escaped;
+    }
+
+    /**
+     * Whether the text is written in a cell of a GFM pipe table. There a "|" in the text ends the cell, unless it
+     * is escaped as "\|": the row gets more cells than the header, and a viewer drops or shifts them.
+     */
+    protected boolean isInsidePipeTable() {
+        return isInsideTable();
     }
 
     /**

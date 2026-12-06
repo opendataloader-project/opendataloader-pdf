@@ -31,6 +31,12 @@ public class MarkdownHTMLGenerator extends MarkdownGenerator {
         super(inputPdf, config);
     }
 
+    /** The cells are HTML cells, where a "|" is text. */
+    @Override
+    protected boolean isInsidePipeTable() {
+        return false;
+    }
+
     @Override
     protected void writeTable(TableBorder table) throws IOException {
         enterTable();
