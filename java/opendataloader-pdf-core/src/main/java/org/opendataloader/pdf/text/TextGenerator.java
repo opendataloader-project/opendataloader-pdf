@@ -229,8 +229,9 @@ public class TextGenerator implements Closeable {
             return sanitize(((SemanticTextNode) content).getValue());
         } else if (content instanceof PDFList) {
             PDFList list = (PDFList) content;
+            // The text of an item is in its lines, and only nested content is in its contents, as in writeList.
             return list.getListItems().stream()
-                .map(item -> compactWhitespace(collectPlainText(item.getContents())))
+                .map(item -> compactWhitespace(item.toString() + " " + collectPlainText(item.getContents())))
                 .filter(text -> !text.isEmpty())
                 .collect(Collectors.joining(" "));
         } else if (content instanceof TableBorder) {

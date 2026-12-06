@@ -24,6 +24,8 @@ import org.verapdf.wcag.algorithms.entities.content.TextChunk;
 import org.verapdf.wcag.algorithms.entities.content.TextColumn;
 import org.verapdf.wcag.algorithms.entities.content.TextLine;
 import org.verapdf.wcag.algorithms.entities.geometry.BoundingBox;
+import org.verapdf.wcag.algorithms.entities.lists.ListItem;
+import org.verapdf.wcag.algorithms.entities.lists.PDFList;
 import org.verapdf.wcag.algorithms.entities.tables.tableBorders.TableBorder;
 import org.verapdf.wcag.algorithms.entities.tables.tableBorders.TableBorderCell;
 import org.verapdf.wcag.algorithms.entities.tables.tableBorders.TableBorderRow;
@@ -70,6 +72,28 @@ class TextGeneratorTest {
         assertEquals("e-mail\tGDPR", write(table("e-mail", "GDPR")).trim());
     }
 
+    /**
+     * A list in a table cell: the text of each item is in its lines, not in its contents. The text writer
+     * wrote only the contents, so a boxed list of paragraphs lost all but the notes nested under its items.
+     */
+    @Test
+    void listItemsInATableCellKeepTheirText() {
+        ListItem first = listItem("(1) first case");
+        first.getContents().add(paragraph("* a note under the first case"));
+        ListItem second = listItem("(2) second case");
+        PDFList list = new PDFList();
+        list.add(first);
+        list.add(second);
+        TableBorderRow row = new TableBorderRow(0, 1, null);
+        TableBorderCell cell = new TableBorderCell(0, 0, 1, 1, null);
+        cell.addContentObject(list);
+        row.getCells()[0] = cell;
+
+        assertEquals("(1) first case * a note under the first case (2) second case",
+            write(new TableBorder(null, new TableBorderRow[]{row}, 1, 1)).trim(),
+            "the text of the list items in the cell is missing");
+    }
+
     private static String write(IObject content) {
         StringWriter out = new StringWriter();
         new TextGenerator(out, new Config()).writeToText(List.of(List.of(content)));
@@ -79,6 +103,16 @@ class TextGeneratorTest {
     private static SemanticParagraph paragraph(String text) {
         TextColumn column = new TextColumn(new TextLine(new TextChunk(text)));
         return new SemanticParagraph(new BoundingBox(null, 0, 0, 100, 10), List.of(column));
+    }
+
+    private static ListItem listItem(String text) {
+        BoundingBox box = new BoundingBox(0, 10.0, 10.0, 200.0, 22.0);
+        ListItem item = new ListItem(box, 1L);
+        TextChunk chunk = new TextChunk(box, text, 12.0, 12.0);
+        chunk.adjustSymbolEndsToBoundingBox(null);
+        item.add(new TextLine(chunk));
+        item.setLabelLength(3);
+        return item;
     }
 
     private static TableBorder table(String... cells) {
