@@ -312,21 +312,21 @@ public class HeadingProcessor {
         String trimmed = value.trim();
         if (trimmed.isEmpty()) return false;
 
-        boolean hasEqNumber = trimmed.matches(".*[\\(\\[](eq\\.?\\s*)?\\d+([a-z]|\\.\\d+)?[\\)\\]]\\s*$");
+        String expr = trimmed.replaceFirst("\\s*[\\(\\[](eq\\.?\\s*)?\\d+([a-z]|\\.\\d+)?[\\)\\]]\\s*$", "");
+        boolean hasEqNumber = expr.length() < trimmed.length();
 
-        boolean hasMathSymbols = containsMathOperators(trimmed);
-
-        boolean hasArithmeticOrMathOps = containsArithmeticOrMathOperators(trimmed);
-        boolean hasSubOrSuperScript = trimmed.contains("_") || trimmed.contains("^") || trimmed.contains("ˆ")
-                || (trimmed.contains("[") && trimmed.contains("]"));
+        boolean hasMathSymbols = containsMathOperators(expr);
+        boolean hasArithmeticOrMathOps = containsArithmeticOrMathOperators(expr);
+        boolean hasSubOrSuperScript = expr.contains("_") || expr.contains("^") || expr.contains("ˆ")
+                || (expr.contains("[") && expr.contains("]"));
 
         if (hasEqNumber && (hasMathSymbols || hasSubOrSuperScript)) {
             return true;
         }
 
-        boolean hasEqualityRelation = trimmed.contains("=") || trimmed.contains("≈") || trimmed.contains("≡")
-                || trimmed.contains("≤") || trimmed.contains("≥") || trimmed.contains("≠")
-                || trimmed.contains("∝") || trimmed.contains("∈") || trimmed.contains("→") || trimmed.contains("⇒");
+        boolean hasEqualityRelation = expr.contains("=") || expr.contains("≈") || expr.contains("≡")
+                || expr.contains("≤") || expr.contains("≥") || expr.contains("≠")
+                || expr.contains("∝") || expr.contains("∈") || expr.contains("→") || expr.contains("⇒");
 
         if (hasEqualityRelation && (hasArithmeticOrMathOps || hasSubOrSuperScript)
                 && !BulletedParagraphUtils.isIeeeSectionTitle(node.getFirstLine())) {
