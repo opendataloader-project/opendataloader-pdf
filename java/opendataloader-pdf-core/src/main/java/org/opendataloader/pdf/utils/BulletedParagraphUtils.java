@@ -121,6 +121,9 @@ public class BulletedParagraphUtils {
             return true;
         }
         if (trimmed.contains(",")) {
+            if (trimmed.matches("^[A-Z]\\.\\s+[A-Z][a-z]+,\\s+.*")) {
+                return true;
+            }
             String[] parts = trimmed.split(",");
             if (parts.length >= 2) {
                 boolean allInitials = true;
