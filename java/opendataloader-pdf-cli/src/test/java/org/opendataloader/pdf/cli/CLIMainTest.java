@@ -167,6 +167,34 @@ class CLIMainTest {
     }
 
     /**
+     * {@code --format tagged-pdf} is removed: the run stops with exit code 2 before any file is
+     * processed, and the message says where the tagged PDF output went.
+     */
+    @Test
+    void testRemovedTaggedPdfFormatReturnsExitCodeTwoWithGuidance() throws IOException {
+        Path testPdf = tempDir.resolve("test.pdf");
+        try (PDDocument document = new PDDocument()) {
+            document.addPage(new PDPage());
+            document.save(testPdf.toFile());
+        }
+        Path outputDir = tempDir.resolve("out");
+
+        String[] stdout = new String[1];
+        long exitCode = runCapturingStdout(() -> CLIMain.run(new String[]{
+            "--format", "json,tagged-pdf",
+            "--output-dir", outputDir.toString(),
+            testPdf.toString()
+        }), stdout);
+
+        assertEquals(2, exitCode, "Exit code must be 2 (option validation failure)");
+        assertTrue(stdout[0].contains("--format tagged-pdf is removed"), "The message must say so: " + stdout[0]);
+        assertTrue(stdout[0].contains("OpenDataLoader Accessure"), "The message must name the library: " + stdout[0]);
+        assertTrue(stdout[0].contains("https://github.com/opendataloader-project/opendataloader-pdf-accessure"),
+            "The message must give the link: " + stdout[0]);
+        assertFalse(Files.exists(outputDir), "No file may be processed");
+    }
+
+    /**
      * Normal invocation with no arguments should return 0 (just prints help).
      */
     @Test

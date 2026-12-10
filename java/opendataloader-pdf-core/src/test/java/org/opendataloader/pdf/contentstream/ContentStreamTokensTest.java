@@ -22,7 +22,6 @@ import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.opendataloader.pdf.api.Config;
-import org.opendataloader.pdf.autotagging.ChunksWriter;
 import org.opendataloader.pdf.processors.DocumentProcessor;
 import org.verapdf.cos.COSBase;
 import org.verapdf.cos.COSObjType;
@@ -96,26 +95,6 @@ class ContentStreamTokensTest {
         assertThat(tokens.subList(0, 4)).allMatch(COSBase.class::isInstance);
         assertThat(tokens.subList(0, 4).stream().map(token -> ((COSBase) token).getReal()))
             .containsExactly(10.0, 20.0, 30.0, 40.0);
-    }
-
-    @Test
-    @SuppressWarnings("deprecation")
-    void theOldChunksWriterMethodReadsTheSameTokens() throws Exception {
-        Path pdf = tempDir.resolve("line.pdf");
-        try (PDDocument document = new PDDocument()) {
-            PDPage page = new PDPage(PDRectangle.LETTER);
-            document.addPage(page);
-            try (PDPageContentStream content = new PDPageContentStream(document, page)) {
-                content.moveTo(0, 0);
-                content.lineTo(100, 100);
-                content.stroke();
-            }
-            document.save(pdf.toFile());
-        }
-        DocumentProcessor.preprocessing(pdf.toString(), new Config());
-        PDContentStream page = StaticResources.getDocument().getPages().get(0).getContent();
-
-        assertThat(ChunksWriter.getTokens(page).toString()).isEqualTo(ContentStreamTokens.getTokens(page).toString());
     }
 
     @Test

@@ -80,9 +80,13 @@ public class CLIOptions {
     public static final String FORMAT_OPTION = "f";
     public static final String FORMAT_LONG_OPTION = "format";
     private static final String FORMAT_DESC = "Output formats (comma-separated). "
-            + "Values: json, text, html, pdf, markdown, tagged-pdf. Default: json. "
+            + "Values: json, text, html, pdf, markdown. Default: json. "
             + "For HTML inside Markdown use --markdown-with-html. "
             + "For image extraction control use --image-output.";
+
+    /** The error for {@code --format tagged-pdf}: the value is removed, and the message says where the output went. */
+    static final String TAGGED_PDF_REMOVED = "--format tagged-pdf is removed. The tagged PDF output moved to "
+            + "OpenDataLoader Accessure: https://github.com/opendataloader-project/opendataloader-pdf-accessure";
 
     // ===== Quiet =====
     public static final String QUIET_OPTION = "q";
@@ -355,7 +359,7 @@ public class CLIOptions {
         }
         int stdoutFormats = (config.isGenerateText() ? 1 : 0) + (config.isGenerateMarkdown() ? 1 : 0);
         boolean otherFormat = (commandLine.hasOption(FORMAT_OPTION) && config.isGenerateJSON())
-            || config.isGenerateHtml() || config.isGeneratePDF() || config.isGenerateTaggedPDF();
+            || config.isGenerateHtml() || config.isGeneratePDF();
         if (stdoutFormats != 1 || otherFormat) {
             throw new IllegalArgumentException(
                 "Option --" + TO_STDOUT_LONG_OPTION + " supports exactly one format: --format text or --format markdown.");
@@ -667,13 +671,13 @@ public class CLIOptions {
         String[] optionValues = commandLine.getOptionValues(FORMAT_OPTION);
         if (optionValues == null || optionValues.length == 0) {
             throw new IllegalArgumentException(
-                    "Option --format requires at least one value. Supported values: json, text, html, pdf, markdown, tagged-pdf");
+                    "Option --format requires at least one value. Supported values: json, text, html, pdf, markdown");
         }
 
         Set<String> values = parseOptionValues(optionValues);
         if (values.isEmpty()) {
             throw new IllegalArgumentException(
-                    "Option --format requires at least one value. Supported values: json, text, html, pdf, markdown, tagged-pdf");
+                    "Option --format requires at least one value. Supported values: json, text, html, pdf, markdown");
         }
 
         config.setGenerateJSON(false);
@@ -708,11 +712,11 @@ public class CLIOptions {
                     config.setGenerateMarkdown(true);
                     break;
                 case "tagged-pdf":
-                    config.setGenerateTaggedPDF(true);
-                    break;
+                    // Removed, not deprecated: the tagged PDF output moved to another library.
+                    throw new IllegalArgumentException(TAGGED_PDF_REMOVED);
                 default:
                     throw new IllegalArgumentException(String.format(
-                            "Unsupported format '%s'. Supported values: json, text, html, pdf, markdown, tagged-pdf",
+                            "Unsupported format '%s'. Supported values: json, text, html, pdf, markdown",
                             value));
             }
         }

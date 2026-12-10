@@ -586,12 +586,10 @@ public class DoclingSchemaTransformer implements HybridSchemaTransformer {
                 }
 
                 // Mark every slot covered by this cell's span with the same
-                // instance so AutoTaggingProcessor.addTableRow skips the
-                // duplicates. Without this Docling produces redundant
-                // 1x1 placeholders next to spanning cells, breaking
-                // PDF/UA-1 §7.2 (test 43) / PDF/UA-2 §8.2.5.26 "Table rows
-                // shall have the same number of columns (taking into account
-                // column spans)".
+                // instance, so the writers, which write a cell only where it
+                // starts, skip the duplicates. Without this Docling produces
+                // redundant 1x1 placeholders next to spanning cells, and a row
+                // has more cells than the table has columns.
                 for (int r = row; r < row + effectiveRowSpan; r++) {
                     for (int c = col; c < col + effectiveColSpan; c++) {
                         table.getRows()[r].getCells()[c] = cell;
@@ -647,8 +645,8 @@ public class DoclingSchemaTransformer implements HybridSchemaTransformer {
 
     /**
      * The box Docling gave a cell's own text. The even-split box of the cell can lie over empty
-     * space when the text is drawn at the edge of a wide column, so the tagged PDF needs this box
-     * to tell whether the page already shows the text.
+     * space when the text is drawn at the edge of a wide column, so the matching of the extracted
+     * words to the cells needs this box.
      *
      * @param cellNode   the Docling table cell, may be null
      * @param pageIndex  zero-based page index

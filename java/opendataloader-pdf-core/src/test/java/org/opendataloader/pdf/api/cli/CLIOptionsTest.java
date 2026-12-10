@@ -627,6 +627,32 @@ class CLIOptionsTest {
         assertFalse(stderr.contains("deprecated"), "expected no deprecation warning, got: " + stderr);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"tagged-pdf", "json,tagged-pdf", "Tagged-PDF"})
+    void testCreateConfig_taggedPdfIsRemovedAndTheErrorNamesTheLibraryThatHasIt(String formats) {
+        String[] args = {"--format", formats, testPdf.getAbsolutePath()};
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> {
+            CommandLine cmd = parser.parse(options, args);
+            CLIOptions.createConfigFromCommandLine(cmd);
+        });
+        assertEquals(CLIOptions.TAGGED_PDF_REMOVED, ex.getMessage());
+        assertTrue(ex.getMessage().contains("OpenDataLoader Accessure"), ex.getMessage());
+        assertTrue(ex.getMessage().contains("https://github.com/opendataloader-project/opendataloader-pdf-accessure"),
+                ex.getMessage());
+    }
+
+    @Test
+    void testCreateConfig_formatValuesNoLongerNameTaggedPdf() {
+        String[] args = {"--format", "bogus", testPdf.getAbsolutePath()};
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> {
+            CommandLine cmd = parser.parse(options, args);
+            CLIOptions.createConfigFromCommandLine(cmd);
+        });
+        assertFalse(ex.getMessage().contains("tagged-pdf"), ex.getMessage());
+        assertFalse(options.getOption("format").getDescription().contains("tagged-pdf"),
+                options.getOption("format").getDescription());
+    }
+
     @Test
     void testCreateConfig_formatUnsupportedValueErrorDropsDeprecatedNames() {
         String[] args = {"--format", "bogus", testPdf.getAbsolutePath()};
@@ -753,7 +779,7 @@ class CLIOptionsTest {
     // ===== --to-stdout (#492) =====
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "json", "html", "pdf", "tagged-pdf", "markdown,text", "markdown,json"})
+    @ValueSource(strings = {"", "json", "html", "pdf", "markdown,text", "markdown,json"})
     void testCreateConfig_toStdoutRefusesAFormatThatStdoutCannotCarry(String formats) throws ParseException {
         CommandLine cmd = parser.parse(options, toStdoutArgs(formats));
 

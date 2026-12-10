@@ -9,7 +9,7 @@ export interface ConvertOptions {
   outputDir?: string;
   /** Password for encrypted PDF files */
   password?: string;
-  /** Output formats (comma-separated). Values: json, text, html, pdf, markdown, tagged-pdf. Default: json. For HTML inside Markdown use --markdown-with-html. For image extraction control use --image-output. */
+  /** Output formats (comma-separated). Values: json, text, html, pdf, markdown. Default: json. For HTML inside Markdown use --markdown-with-html. For image extraction control use --image-output. */
   format?: string | string[];
   /** Suppress console logging output */
   quiet?: boolean;

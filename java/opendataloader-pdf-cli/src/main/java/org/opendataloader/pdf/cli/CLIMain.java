@@ -22,7 +22,6 @@ import org.apache.commons.cli.*;
 import org.opendataloader.pdf.api.Config;
 import org.opendataloader.pdf.api.OpenDataLoaderPDF;
 import org.opendataloader.pdf.api.cli.CLIOptions;
-import org.opendataloader.pdf.exceptions.EncryptedTaggedPdfNotSupportedException;
 import org.opendataloader.pdf.exceptions.InvalidPdfFileException;
 import org.opendataloader.pdf.exceptions.TempDirectoryNotWritableException;
 import org.opendataloader.pdf.utils.SanitizationRuleException;
@@ -316,9 +315,6 @@ public class CLIMain {
                 ? "Error: '" + file.getName() + "' is password-protected. Use --password option."
                 : "Error: Incorrect password for '" + file.getName() + "'.";
             System.out.println(message);
-            return false;
-        } catch (EncryptedTaggedPdfNotSupportedException exception) {
-            System.out.println("Error: " + exception.getMessage());
             return false;
         } catch (SanitizationRuleException exception) {
             // A rule from --sanitize-rules failed on this file. Print it, also under --quiet,

@@ -29,7 +29,6 @@ import org.opendataloader.pdf.hybrid.HybridClientFactory;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -40,8 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * word of the cell. Here the boxes of the label column of the wide table of
  * {@link Review722_HybridNodeTextTest} end after 40pt: "area" and "rate" are more than 5pt
  * outside them, in the table and in no other element. Each goes to the cell whose slot in
- * the grid holds it, as before the cell boxes were used, so that it stays in the output and
- * in the structure tree of the tagged PDF.
+ * the grid holds it, as before the cell boxes were used, so that it stays in the output.
  */
 class Review722_WordInNoCellBoxTest {
 
@@ -77,13 +75,10 @@ class Review722_WordInNoCellBoxTest {
         Review722_HybridNodeTextTest.enqueue(server, withNarrowLabelBoxes(
             Review722_HybridNodeTextTest.tableResponse(cells, cols, top), 40));
 
-        Path md = Review722_HybridNodeTextTest.convert(server, dir, pdf, true);
+        Path md = Review722_HybridNodeTextTest.convert(server, dir, pdf);
 
         assertEquals(Review722_HybridNodeTextTest.toLists(cells), Review722_HybridNodeTextTest.markdownCells(md),
             "Markdown table cells:\n" + Files.readString(md));
-        Review722_HybridNodeTextTest.Tagged tagged = Review722_HybridNodeTextTest.readTagged(md);
-        assertEquals(List.of(), tagged.outside, "table text outside the structure tree; TD/TH: " + tagged.cells);
-        assertEquals(Review722_HybridNodeTextTest.flat(cells), tagged.cells, "text of each TD/TH from its MCIDs");
     }
 
     /** Cuts the box of each cell of the first column to its left {@code width} points. */

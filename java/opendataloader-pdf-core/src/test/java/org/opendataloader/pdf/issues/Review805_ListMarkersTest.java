@@ -17,7 +17,6 @@ package org.opendataloader.pdf.issues;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSInteger;
@@ -27,12 +26,10 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.common.PDStream;
-import org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure.PDAttributeObject;
 import org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure.PDMarkInfo;
 import org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure.PDStructureElement;
 import org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure.PDStructureNode;
 import org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure.PDStructureTreeRoot;
-import org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure.Revisions;
 import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDPropertyList;
 import org.apache.pdfbox.pdmodel.documentinterchange.taggedpdf.PDListAttributeObject;
 import org.apache.pdfbox.pdmodel.documentinterchange.taggedpdf.StandardStructureTypes;
@@ -239,12 +236,6 @@ class Review805_ListMarkersTest {
     }
 
     // ---------------------------------------------------------------------------------------
-    // 1b. The tagged PDF output of the circled-number list.
-    //     ISO 32000-1, Table 347: Disc, Circle, Square are bullets. A list numbered with
-    //     circled digits is not a bullet list.
-    // ---------------------------------------------------------------------------------------
-
-    // ---------------------------------------------------------------------------------------
     // 4. --sanitize. The label and the body touch, so the sanitizer replaces text that starts in
     //    the label. The Markdown file must still contain each item.
     // ---------------------------------------------------------------------------------------
@@ -276,27 +267,6 @@ class Review805_ListMarkersTest {
         assertThat(markdown.split("email@example.com", -1)).as("items with text in: %s", markdown).hasSize(3);
     }
 
-    @Test
-    void circledNumberListIsNotTaggedAsABulletList() throws IOException {
-        Path pdf = numberLabelSample("review-805-circled-digits-tagged",
-                new String[]{"\u2460", "\u2461", "\u2462"}, new String[]{"First item", "Second item", "Third item"});
-        Config config = new Config();
-        config.setOutputFolder(pdf.getParent().toString());
-        config.setGenerateJSON(false);
-        config.setGenerateMarkdown(false);
-        config.setGenerateTaggedPDF(true);
-        config.setUseStructTree(true);
-        DocumentProcessor.processFile(pdf.toString(), config);
-
-        List<String> numberings = new ArrayList<>();
-        try (PDDocument tagged = Loader.loadPDF(pdf.resolveSibling("review-805-circled-digits-tagged_tagged.pdf").toFile())) {
-            collectListNumberings(tagged.getDocumentCatalog().getStructureTreeRoot().getKids(), numberings);
-        }
-
-        assertThat(numberings).as("ListNumbering of each L").isNotEmpty()
-                .noneMatch(n -> n.equals("Disc") || n.equals("Circle") || n.equals("Square") || n.equals("Unordered"));
-    }
-
     // ---------------------------------------------------------------------------------------
     // Helpers
     // ---------------------------------------------------------------------------------------
@@ -312,26 +282,6 @@ class Review805_ListMarkersTest {
             sample.save(pdf);
         }
         return pdf;
-    }
-
-    private static void collectListNumberings(List<Object> kids, List<String> numberings) {
-        for (Object kid : kids) {
-            if (!(kid instanceof PDStructureElement)) {
-                continue;
-            }
-            PDStructureElement element = (PDStructureElement) kid;
-            if (StandardStructureTypes.L.equals(element.getStructureType())) {
-                String numbering = "None";
-                Revisions<PDAttributeObject> attributes = element.getAttributes();
-                for (int i = 0; i < attributes.size(); i++) {
-                    if (attributes.getObject(i) instanceof PDListAttributeObject) {
-                        numbering = ((PDListAttributeObject) attributes.getObject(i)).getListNumbering();
-                    }
-                }
-                numberings.add(numbering);
-            }
-            collectListNumberings(element.getKids(), numberings);
-        }
     }
 
     private static Path numberLabelSample(String name, String[] labels, String[] bodies) throws IOException {

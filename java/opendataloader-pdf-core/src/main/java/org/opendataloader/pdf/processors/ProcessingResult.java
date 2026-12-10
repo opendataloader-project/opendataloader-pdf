@@ -63,7 +63,7 @@ public class ProcessingResult {
         return extractionNs;
     }
 
-    /** Time spent on output generation (auto-tagging + JSON/MD/HTML export), in nanoseconds. */
+    /** Time spent on output generation (JSON, Markdown, HTML, text and PDF export), in nanoseconds. */
     public long getOutputNs() {
         return outputNs;
     }

@@ -29,15 +29,12 @@ import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.font.PDType1CFont;
 import org.junit.jupiter.api.Test;
-import org.opendataloader.pdf.api.AutoTagger;
 import org.opendataloader.pdf.api.Config;
 import org.opendataloader.pdf.api.OutputWriter;
-import org.opendataloader.pdf.api.TaggingResult;
 import org.opendataloader.pdf.processors.DocumentProcessor;
 import org.opendataloader.pdf.processors.ExtractionResult;
 import org.opendataloader.pdf.testsupport.TestSamples;
 import org.verapdf.tools.StaticResources;
-import org.verapdf.wcag.algorithms.semanticalgorithms.containers.StaticContainers;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -101,29 +98,6 @@ class Issue779ExtractionCloseTest {
         assertThat(veraPdfTemporaryFiles()).as("veraPDF temporary files after close").isSubsetOf(before);
         assertThat(StaticResources.getDocument()).as("veraPDF document after close").isNull();
         assertThat(directory.resolve("output").resolve("input.json")).exists();
-    }
-
-    @Test
-    void closeAfterTheTaggingResultReleasesTheOtherResources() throws Exception {
-        Path directory = TestSamples.emptyDirectory("issue-779-tagging");
-        Path input = writeSample(directory.resolve("input.pdf"));
-
-        Set<String> before = veraPdfTemporaryFiles();
-        ExtractionResult extraction = DocumentProcessor.extractContents(input.toString(), new Config());
-        Set<String> extractionFiles = createdSince(before);
-        try {
-            assertThat(extractionFiles).as("veraPDF temporary files while the extraction is open").isNotEmpty();
-            try (TaggingResult tagged = AutoTagger.tag(extraction, null)) {
-                tagged.saveTo(directory.resolve("input_tagged.pdf").toString());
-            }
-        } finally {
-            close(extraction);   // The TaggingResult closed the same document first.
-        }
-
-        // Only the files of the extraction: tagging adds files that the document does not own (#781).
-        assertThat(veraPdfTemporaryFiles()).as("veraPDF temporary files of the extraction after close")
-            .doesNotContainAnyElementsOf(extractionFiles);
-        assertThat(StaticContainers.getDocument()).as("layout document after close").isNull();
     }
 
     @Test

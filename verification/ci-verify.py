@@ -1334,19 +1334,15 @@ def main() -> None:
                     print(f"       [content] bad PDF header: {header!r}")
         record("--format pdf", ok)
 
+    # --format tagged-pdf is removed: the run fails, writes no file, and says where the output went.
     with tempfile.TemporaryDirectory() as tmpdir:
         result = run_cli([PDF_BASIC, "--format", "tagged-pdf", "--output-dir", tmpdir])
-        ok = result.returncode == 0
-        if ok:
-            pdf_out = _find_file_by_ext(tmpdir, ".pdf")
-            ok = pdf_out is not None
-            if ok:
-                with open(pdf_out, "rb") as fh:
-                    header = fh.read(5)
-                ok = header == b"%PDF-"
-                if not ok:
-                    print(f"       [content] bad tagged-PDF header: {header!r}")
-        record("--format tagged-pdf", ok)
+        printed = (result.stdout or "") + (result.stderr or "")
+        ok = result.returncode != 0 and not os.listdir(tmpdir)
+        if ok and "--format tagged-pdf is removed" not in printed:
+            print(f"       [content] no guidance in the error: {printed[:200]!r}")
+            ok = False
+        record("--format tagged-pdf → removed, with guidance", ok)
 
     with tempfile.TemporaryDirectory() as tmpdir:
         result = run_cli([PDF_TABLES, "--format", "markdown-with-html", "--output-dir", tmpdir])

@@ -45,7 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * #492: {@code --to-stdout} with a format that stdout cannot carry ends with an error.
  *
  * <p>Only one of text and Markdown can go to stdout. Without this check, the CLI writes nothing and ends with exit
- * code 0 for JSON (also the default format), HTML, PDF, and tagged PDF, and it writes only one of two requested
+ * code 0 for JSON (also the default format), HTML, and PDF, and it writes only one of two requested
  * formats. With the check, the CLI ends with exit code 2 before it reads the PDF. The first line of stdout names the
  * formats that {@code --to-stdout} supports.
  *
@@ -70,7 +70,7 @@ class Issue492ToStdoutFormatTest {
 
     /** {@code --to-stdout} with one format that stdout cannot carry. */
     @ParameterizedTest
-    @ValueSource(strings = {"json", "html", "pdf", "tagged-pdf"})
+    @ValueSource(strings = {"json", "html", "pdf"})
     void formatThatStdoutCannotCarryEndsWithAnError(String format) throws IOException {
         assertRefused(run("--to-stdout", "--format", format), NOTHING);
     }

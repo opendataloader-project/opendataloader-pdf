@@ -139,9 +139,8 @@ public class DocumentProcessor {
     }
 
     /**
-     * Closes the document of a tagging result. This method is internal: it is public only so that
-     * {@link org.opendataloader.pdf.api.TaggingResult#close()} can call it, and callers close a
-     * tagging result with that method instead.
+     * Closes a document that a caller holds after an extraction, for example one that it changed in
+     * place. This method is for libraries that build on the extraction.
      *
      * <p>If another document is current on this thread, the document is closed on a new thread,
      * so the current document keeps its {@code StaticResources}. A failure of that close is logged
@@ -251,11 +250,11 @@ public class DocumentProcessor {
     /**
      * Run the extraction pipeline only (preprocessing + content extraction + sanitization).
      * Does not generate any output files. The returned {@link ExtractionResult} can be
-     * passed to {@link org.opendataloader.pdf.api.AutoTagger} or used to generate
-     * specific output formats.
+     * used to generate specific output formats, or by a library that builds on the
+     * extraction.
      *
      * <p>Structured processing (headings, lists, tables, captions) is always enabled
-     * because auto-tagging and all structured output formats depend on it.
+     * because all structured output formats depend on it.
      *
      * <p>The returned result keeps the PDF document open. Close it after its last use,
      * for example with try-with-resources. If this method throws after it opened the document,
@@ -489,7 +488,7 @@ public class DocumentProcessor {
                 }
             }
 
-            // Structured processing is always enabled — auto-tagging needs headings,
+            // Structured processing is always enabled: the structured outputs need headings,
             // lists, tables, and captions regardless of output format flags.
             boolean structured = true;
 
@@ -532,9 +531,7 @@ public class DocumentProcessor {
                 //  - the heuristic has heavy false positives (any line ending in a
                 //    bare number is treated as a TOC item), so it can restructure
                 //    ordinary body content;
-                //  - it never resolves a TOCI target (destination), so the tagged
-                //    struct tree cannot emit a valid /Ref and the output is not a
-                //    conformant table of contents (PDF/UA-2 clause 8.2.5.8.1).
+                //  - it never resolves the target (destination) of an entry.
                 // Re-enable once detection precision and target resolution are in
                 // place. (Remaining hardening is tracked in the internal tasks tracker.)
                 // new TableOfContentsProcessor().processTableOfContents(contents);
@@ -758,7 +755,7 @@ public class DocumentProcessor {
     }
 
     /**
-     * Writes the configured output files (JSON/MD/HTML/PDF/Text/images/tagged PDF)
+     * Writes the configured output files (JSON/MD/HTML/PDF/Text/images)
      * from already-extracted contents.
      *
      * <p><strong>Internal API. Do not call directly.</strong> This method is
@@ -805,10 +802,6 @@ public class DocumentProcessor {
             StaticLayoutContainers.setImagesDirectory(imagesDirectory);
             ImagesUtils imagesUtils = new ImagesUtils(config.getImageResolution());
             imagesUtils.write(contents);
-        }
-        if (config.isGenerateTaggedPDF()) {
-            AutoTaggingProcessor.createTaggedPDF(inputPDF, config.getOutputFolder(),
-                StaticResources.getDocument(), contents);
         }
         if (config.isGeneratePDF()) {
             PDFWriter pdfWriter = new PDFWriter();
