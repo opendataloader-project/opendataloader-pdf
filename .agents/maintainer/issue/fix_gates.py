@@ -59,8 +59,8 @@ MODULES = ("opendataloader-pdf-core", "opendataloader-pdf-cli")
 PY_PKG = "python/opendataloader-pdf"
 NODE_PKG = "node/opendataloader-pdf"
 RUNNERS = ("junit", "pytest", "vitest")
-NORMALIZERS = ("json:id", "json:round-2", "text:blank-lines", "tagged-pdf:document-id")
-KINDS = ("json", "markdown", "html", "text", "tagged-pdf", "images")
+NORMALIZERS = ("json:id", "json:round-2", "text:blank-lines")
+KINDS = ("json", "markdown", "html", "text", "images")
 FORMAT_EXT = {"json": ".json", "markdown": ".md", "html": ".html", "text": ".txt"}
 TEST_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*#[A-Za-z_][A-Za-z0-9_]*$")
 PYTEST_RE = re.compile(r"^tests/[A-Za-z0-9_./-]+\.py(::[A-Za-z_][A-Za-z0-9_]*)+$")
@@ -1203,8 +1203,6 @@ def gate_issue_corpus(ctx: Ctx, c: dict) -> dict:
             rel = os.path.relpath(path, root).split(os.sep)
             folder = rel[0] if len(rel) > 1 else "_top"
             name = "__".join(rel[1:]) if len(rel) > 1 else rel[0]
-            if name.endswith("_tagged.pdf"):
-                continue
             os.makedirs(os.path.join(out, folder), exist_ok=True)
             shutil.copyfile(path, os.path.join(out, folder, name))
             count += 1
@@ -1213,8 +1211,6 @@ def gate_issue_corpus(ctx: Ctx, c: dict) -> dict:
 
 
 def kind_of(rel: str) -> str:
-    if rel.endswith("_tagged.pdf"):
-        return "tagged-pdf"
     for kind, ext in FORMAT_EXT.items():
         if rel.endswith(ext):
             return kind
@@ -1239,8 +1235,6 @@ def normalize(data: bytes, kind: str, names: list[str]) -> bytes:
         return canonical(walk(obj)).encode()
     if kind == "text" and "text:blank-lines" in names:
         return b"\n".join(line for line in data.split(b"\n") if line.strip())
-    if kind == "tagged-pdf" and "tagged-pdf:document-id" in names:
-        return re.sub(rb"/ID\s*\[\s*<[0-9A-Fa-f]*>\s*<[0-9A-Fa-f]*>\s*\]", b"/ID[]", data)
     return data
 
 
@@ -1714,7 +1708,7 @@ def report_text(ctx: Ctx) -> str:
         s = rec["wrappers"]["summary"]
         lines.append(f"- Python: {s.get('python') or '-'}; Node: {s.get('node') or '-'}; `verification/ci-verify.py`: {s.get('ci-verify') or '-'}")
     if rec.get("invariants"):
-        lines.append("- Side effects (`side_effects.sh`: json, markdown, html, text, tagged-pdf):")
+        lines.append("- Side effects (`side_effects.sh`: json, markdown, html, text):")
         for inv in rec["invariants"]["summary"].get("invariants", []):
             opts = " ".join(inv.get("options", [])) or "default options"
             parts = [f"{inv.get('compared', 0)} files", f"{inv.get('equal', 0)} equal"]

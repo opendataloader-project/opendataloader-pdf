@@ -163,15 +163,6 @@ def g7_invariants(tmp):
     return "id and blank-line diffs fail until declared; allow works; new file, error diff, and no output fail"
 
 
-def g8_pdf_document_id(tmp):
-    """A tagged PDF that differs only in its /ID is equal after tagged-pdf:document-id."""
-    a = b"%PDF-1.7\n1 0 obj<<>>endobj\ntrailer<</ID [<AAAA><BBBB>] /Size 2>>\n%%EOF"
-    b = b"%PDF-1.7\n1 0 obj<<>>endobj\ntrailer<</ID [<CCCC><DDDD>] /Size 2>>\n%%EOF"
-    assert fg.normalize(a, "tagged-pdf", ["tagged-pdf:document-id"]) == fg.normalize(b, "tagged-pdf", ["tagged-pdf:document-id"])
-    assert fg.normalize(a, "tagged-pdf", []) != fg.normalize(b, "tagged-pdf", [])
-    return "/ID only -> equal after the normalizer"
-
-
 def g9_contract_rules(tmp):
     """The contract refuses what the reproduction must not do: a remote hybrid URL, an output path, a document outside $WORK."""
     write(tmp, "attachments/a1.pdf", "%PDF")
@@ -637,7 +628,7 @@ def g29_several_issues(tmp):
 
 EVALS = [("G1-problem-reproduces", g1_problem_must_reproduce), ("G2-guard-on-base", g2_guard_holds_on_base),
          ("G3-reports", g3_reports), ("G4-fix-every-case", g4_fix_needs_every_case), ("G5-scope", g5_scope),
-         ("G6-pinning", g6_pinning), ("G7-invariants", g7_invariants), ("G8-pdf-id", g8_pdf_document_id),
+         ("G6-pinning", g6_pinning), ("G7-invariants", g7_invariants),
          ("G9-contract-rules", g9_contract_rules), ("G10-contract-grows", g10_contract_only_grows),
          ("G11-required-gates", g11_required_gates), ("G12-freshness", g12_check_freshness),
          ("G13-freeze-selfcheck", g13_check_needs_freeze_and_selfcheck), ("G14-report-paths", g14_report_has_no_local_paths),

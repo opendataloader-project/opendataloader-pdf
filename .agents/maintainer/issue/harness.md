@@ -79,7 +79,6 @@ Options: `--hybrid-url` must be `http://127.0.0.1:<port>`. `-o`, `--output-dir`,
 | `json:id` | Each `id` key. Element numbers change when an element is added or removed |
 | `json:round-2` | Rounds numbers to 2 decimals. A hybrid backend can move a box by 0.001 pt between runs |
 | `text:blank-lines` | Empty lines in the text output |
-| `tagged-pdf:document-id` | The `/ID` array of a tagged PDF |
 
 A normalizer is a decision that a difference does not matter. Add one only with a reason. After the freeze, an added normalizer is an amendment.
 
