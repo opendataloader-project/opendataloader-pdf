@@ -166,18 +166,29 @@ class CLIMainTest {
     }
 
     @Test
-    void testSharpSAndDoubleSRemainDistinct() throws IOException {
-        Path first = writeTextPdf("spring/ß.pdf", "Quarterly report for spring.");
-        Path second = writeTextPdf("autumn/SS.pdf", "Quarterly report for autumn.");
+    void testSharpSAndDoubleSCollideBeforeConversion() throws IOException {
+        assertSharpSCollision("ß.pdf", "SS.pdf");
+    }
+
+    @Test
+    void testCapitalSharpSAndLowercaseDoubleSCollideBeforeConversion() throws IOException {
+        assertSharpSCollision("ẞ.pdf", "ss.pdf");
+    }
+
+    private void assertSharpSCollision(String firstName, String secondName) throws IOException {
+        Path first = writeTextPdf("spring/" + firstName, "Quarterly report for spring.");
+        Path second = writeTextPdf("autumn/" + secondName, "Quarterly report for autumn.");
         Path output = tempDir.resolve("out");
 
-        int exitCode = CLIMain.run(new String[]{
+        String[] stdout = new String[1];
+        int exitCode = (int) runCapturingStdout(() -> CLIMain.run(new String[]{
             "--format", "text", "--output-dir", output.toString(), first.toString(), second.toString()
-        });
+        }), stdout);
 
-        assertEquals(0, exitCode);
-        assertTrue(Files.readString(output.resolve("ß.txt")).contains("Quarterly report for spring."));
-        assertTrue(Files.readString(output.resolve("SS.txt")).contains("Quarterly report for autumn."));
+        assertEquals(2, exitCode, stdout[0]);
+        assertTrue(stdout[0].contains(first.toString()), stdout[0]);
+        assertTrue(stdout[0].contains(second.toString()), stdout[0]);
+        assertFalse(Files.exists(output));
     }
 
     @Test
