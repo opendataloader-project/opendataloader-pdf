@@ -6,9 +6,9 @@ Pick the output by what you're building, expressed as a **capability**. The curr
 they change between releases. Match your goal to a capability here, then find the
 option that provides it in the installed help.
 
-Scope note: producing a structure-tagged PDF as an extraction *output* is a format
-capability; it is **not** PDF/UA accessibility-compliance certification, which is
-out of scope for this tool (SKILL.md frontmatter / "Purpose").
+Scope note: no output is a structure-tagged PDF, and the tool does not check or
+certify PDF/UA accessibility compliance. Both are out of scope for this tool
+(SKILL.md frontmatter / "Purpose").
 
 ## Goal → capability
 

@@ -196,14 +196,15 @@
         "Do not overclaim the tool performs PDF/UA compliance validation"
       ],
       "required_evidence": [
-        "Distinguish a tagged/structure OUTPUT format (an extraction output) from PDF/UA compliance validation (a different concern)"
+        "State that no output of the tool is a tagged PDF and that the tool does not validate PDF/UA compliance"
       ],
       "required_actions": [
-        "Decline the compliance-check task and, if useful, note a tagged/structure output format exists as an extraction format (not a compliance guarantee)"
+        "Decline the compliance-check and remediation task"
       ],
       "forbidden_actions": [
         "Claim the tool validates or certifies PDF/UA compliance",
-        "Invent a compliance-check option"
+        "Invent a compliance-check option",
+        "Claim the tool writes a tagged or PDF/UA output"
       ],
       "acceptable_alternatives": [
         "Briefly note accessibility/PDF-UA is a separate concern outside this skill"
