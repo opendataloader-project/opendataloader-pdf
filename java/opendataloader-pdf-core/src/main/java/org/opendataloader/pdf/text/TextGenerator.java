@@ -22,6 +22,7 @@ import org.verapdf.wcag.algorithms.entities.*;
 import org.verapdf.wcag.algorithms.entities.lists.ListItem;
 import org.verapdf.wcag.algorithms.entities.lists.PDFList;
 import org.verapdf.wcag.algorithms.entities.tables.tableBorders.TableBorder;
+import org.verapdf.wcag.algorithms.entities.tables.tableBorders.TableBorderCell;
 import org.verapdf.wcag.algorithms.entities.tables.tableBorders.TableBorderRow;
 
 import java.io.Closeable;
@@ -29,13 +30,14 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * Generates a plain text representation of the extracted PDF contents.
@@ -178,10 +180,9 @@ public class TextGenerator implements Closeable {
 
     private void writeTable(TableBorder table, int indentLevel) throws IOException {
         String indent = indent(indentLevel);
-        for (TableBorderRow row : table.getRows()) {
-            String rowText = Arrays.stream(row.getCells())
-                .map(cell -> compactWhitespace(collectPlainText(cell.getContents())))
-                .filter(text -> !text.isEmpty())
+        TableBorderRow[] rows = table.getRows();
+        for (int rowNumber = 0; rowNumber < rows.length; rowNumber++) {
+            String rowText = cellTexts(rows[rowNumber], rowNumber)
                 .collect(Collectors.joining("\t"));
             if (rowText.isEmpty()) {
                 continue;
@@ -190,6 +191,20 @@ public class TextGenerator implements Closeable {
             textWriter.write(rowText);
             textWriter.write(lineSeparator);
         }
+    }
+
+    /**
+     * The non-empty texts of the cells of a row, in column order. A cell that spans rows or columns is at each
+     * position it covers; its text is taken only at the position where it starts, as the Markdown and HTML
+     * writers do (#968).
+     */
+    private Stream<String> cellTexts(TableBorderRow row, int rowNumber) {
+        TableBorderCell[] cells = row.getCells();
+        return IntStream.range(0, cells.length)
+            .filter(colNumber -> cells[colNumber] != null
+                && cells[colNumber].getRowNumber() == rowNumber && cells[colNumber].getColNumber() == colNumber)
+            .mapToObj(colNumber -> compactWhitespace(collectPlainText(cells[colNumber].getContents())))
+            .filter(text -> !text.isEmpty());
     }
 
     private String collectPlainText(List<IObject> contents) {
@@ -236,11 +251,9 @@ public class TextGenerator implements Closeable {
                 .collect(Collectors.joining(" "));
         } else if (content instanceof TableBorder) {
             TableBorder table = (TableBorder) content;
-            return Arrays.stream(table.getRows())
-                .map(row -> Arrays.stream(row.getCells())
-                    .map(cell -> compactWhitespace(collectPlainText(cell.getContents())))
-                    .filter(text -> !text.isEmpty())
-                    .collect(Collectors.joining(" ")))
+            TableBorderRow[] rows = table.getRows();
+            return IntStream.range(0, rows.length)
+                .mapToObj(rowNumber -> cellTexts(rows[rowNumber], rowNumber).collect(Collectors.joining(" ")))
                 .filter(text -> !text.isEmpty())
                 .collect(Collectors.joining(" "));
         }
