@@ -24,12 +24,15 @@ import org.opendataloader.pdf.api.OpenDataLoaderPDF;
 import org.opendataloader.pdf.api.cli.CLIOptions;
 import org.opendataloader.pdf.exceptions.InvalidPdfFileException;
 import org.opendataloader.pdf.exceptions.TempDirectoryNotWritableException;
+import org.opendataloader.pdf.utils.FileUtils;
 import org.opendataloader.pdf.utils.SanitizationRuleException;
 import org.verapdf.exceptions.InvalidPasswordException;
 import org.verapdf.wcag.algorithms.semanticalgorithms.containers.StaticContainers;
 
 import java.io.File;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -171,6 +174,16 @@ public class CLIMain {
             formatter.printHelp(HELP, options);
             return 2;
         }
+        // Every CLI input shares one output directory, even when it was inferred
+        // from the first argument. Check the whole batch before any file writes.
+        if (!config.isOutputStdout()) {
+            Map<String, File> inputsByBaseName = new HashMap<>();
+            for (String argument : arguments) {
+                if (reportOutputCollision(new File(argument), inputsByBaseName)) {
+                    return 2;
+                }
+            }
+        }
         configureLogging(quiet);
         boolean hasFailure = false;
         try {
@@ -187,6 +200,29 @@ public class CLIMain {
             OpenDataLoaderPDF.shutdown();
         }
         return hasFailure ? 1 : 0;
+    }
+
+    private static boolean reportOutputCollision(File file, Map<String, File> inputsByBaseName) {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    if (reportOutputCollision(child, inputsByBaseName)) {
+                        return true;
+                    }
+                }
+            }
+        } else if (isPdfFile(file)) {
+            // Default Windows and macOS volumes treat names differing only by case as equal.
+            String baseName = FileUtils.getOutputBaseName(file.getName());
+            File previous = inputsByBaseName.putIfAbsent(baseName.toLowerCase(Locale.ROOT), file);
+            if (previous != null) {
+                System.out.println("Error: Output filename collision for '" + previous.getPath() + "' and '"
+                    + file.getPath() + "'. Both inputs would use the same output basename in the output directory.");
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void configureLogging(boolean quiet) {
