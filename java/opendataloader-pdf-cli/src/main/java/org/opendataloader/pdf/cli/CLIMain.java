@@ -217,7 +217,9 @@ public class CLIMain {
         } else if (isPdfFile(file) && hasPdfHeader(file)) {
             // Default Windows and macOS volumes treat names differing only by case as equal.
             String baseName = FileUtils.getOutputBaseName(file.getName());
-            File previous = inputsByBaseName.putIfAbsent(baseName, file);
+            // Uppercase the full string so sharp s expands to SS. The JDK does not expand capital sharp s.
+            String collisionKey = baseName.toUpperCase(Locale.ROOT).replace("\u1E9E", "SS");
+            File previous = inputsByBaseName.putIfAbsent(collisionKey, file);
             if (previous != null && !isSameInput(previous, file)) {
                 System.out.println("Error: Output filename collision for '" + previous.getPath() + "' and '"
                     + file.getPath() + "'. Both inputs would use the same output basename in the output directory.");
