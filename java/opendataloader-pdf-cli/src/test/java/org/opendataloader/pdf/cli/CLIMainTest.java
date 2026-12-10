@@ -106,6 +106,81 @@ class CLIMainTest {
     }
 
     @Test
+    void testSamePdfGivenTwiceDoesNotCollide() throws IOException {
+        Path pdf = writeTextPdf("spring/report.pdf", "Quarterly report for spring.");
+        Path alias = pdf.getParent().resolve(".").resolve(pdf.getFileName());
+        Path output = tempDir.resolve("out");
+
+        int exitCode = CLIMain.run(new String[]{
+            "--format", "text", "--output-dir", output.toString(), pdf.toString(), alias.toString()
+        });
+
+        assertEquals(0, exitCode);
+        assertTrue(Files.readString(output.resolve("report.txt")).contains("Quarterly report for spring."));
+    }
+
+    @Test
+    void testPdfAndItsContainingFolderDoNotCollide() throws IOException {
+        Path pdf = writeTextPdf("spring/report.pdf", "Quarterly report for spring.");
+        Path output = tempDir.resolve("out");
+
+        int exitCode = CLIMain.run(new String[]{
+            "--format", "text", "--output-dir", output.toString(), pdf.toString(), pdf.getParent().toString()
+        });
+
+        assertEquals(0, exitCode);
+        assertTrue(Files.readString(output.resolve("report.txt")).contains("Quarterly report for spring."));
+    }
+
+    @Test
+    void testNonPdfDirectoryChildDoesNotReserveOutputName() throws IOException {
+        writeTextPdf("input/spring/report.pdf", "Quarterly report for spring.");
+        Path invalid = tempDir.resolve("input/autumn/report.pdf");
+        Files.createDirectories(invalid.getParent());
+        Files.write(invalid, new byte[]{(byte) 0xff, (byte) 0xd8, (byte) 0xff, (byte) 0xe0});
+        Path output = tempDir.resolve("out");
+
+        int exitCode = CLIMain.run(new String[]{
+            "--format", "text", "--output-dir", output.toString(), tempDir.resolve("input").toString()
+        });
+
+        assertEquals(0, exitCode);
+        assertTrue(Files.readString(output.resolve("report.txt")).contains("Quarterly report for spring."));
+    }
+
+    @Test
+    void testGreekSigmaFormsCollideBeforeConversion() throws IOException {
+        Path first = writeTextPdf("spring/Σ.pdf", "Quarterly report for spring.");
+        Path second = writeTextPdf("autumn/ς.pdf", "Quarterly report for autumn.");
+        Path output = tempDir.resolve("out");
+
+        String[] stdout = new String[1];
+        int exitCode = (int) runCapturingStdout(() -> CLIMain.run(new String[]{
+            "--format", "text", "--output-dir", output.toString(), first.toString(), second.toString()
+        }), stdout);
+
+        assertEquals(2, exitCode, stdout[0]);
+        assertTrue(stdout[0].contains(first.toString()), stdout[0]);
+        assertTrue(stdout[0].contains(second.toString()), stdout[0]);
+        assertFalse(Files.exists(output));
+    }
+
+    @Test
+    void testSharpSAndDoubleSRemainDistinct() throws IOException {
+        Path first = writeTextPdf("spring/ß.pdf", "Quarterly report for spring.");
+        Path second = writeTextPdf("autumn/SS.pdf", "Quarterly report for autumn.");
+        Path output = tempDir.resolve("out");
+
+        int exitCode = CLIMain.run(new String[]{
+            "--format", "text", "--output-dir", output.toString(), first.toString(), second.toString()
+        });
+
+        assertEquals(0, exitCode);
+        assertTrue(Files.readString(output.resolve("ß.txt")).contains("Quarterly report for spring."));
+        assertTrue(Files.readString(output.resolve("SS.txt")).contains("Quarterly report for autumn."));
+    }
+
+    @Test
     void testDuplicateOutputNamesAllowedWhenWritingToStdout() throws IOException {
         String firstText = "Spring report has twelve completed orders.";
         String secondText = "Autumn report has eight completed orders.";

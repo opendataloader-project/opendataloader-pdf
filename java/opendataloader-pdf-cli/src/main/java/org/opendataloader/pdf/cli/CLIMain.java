@@ -30,9 +30,11 @@ import org.verapdf.exceptions.InvalidPasswordException;
 import org.verapdf.wcag.algorithms.semanticalgorithms.containers.StaticContainers;
 
 import java.io.File;
-import java.util.HashMap;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -177,7 +179,7 @@ public class CLIMain {
         // Every CLI input shares one output directory, even when it was inferred
         // from the first argument. Check the whole batch before any file writes.
         if (!config.isOutputStdout()) {
-            Map<String, File> inputsByBaseName = new HashMap<>();
+            Map<String, File> inputsByBaseName = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
             for (String argument : arguments) {
                 if (reportOutputCollision(new File(argument), inputsByBaseName)) {
                     return 2;
@@ -212,17 +214,35 @@ public class CLIMain {
                     }
                 }
             }
-        } else if (isPdfFile(file)) {
+        } else if (isPdfFile(file) && hasPdfHeader(file)) {
             // Default Windows and macOS volumes treat names differing only by case as equal.
             String baseName = FileUtils.getOutputBaseName(file.getName());
-            File previous = inputsByBaseName.putIfAbsent(baseName.toLowerCase(Locale.ROOT), file);
-            if (previous != null) {
+            File previous = inputsByBaseName.putIfAbsent(baseName, file);
+            if (previous != null && !isSameInput(previous, file)) {
                 System.out.println("Error: Output filename collision for '" + previous.getPath() + "' and '"
                     + file.getPath() + "'. Both inputs would use the same output basename in the output directory.");
                 return true;
             }
         }
         return false;
+    }
+
+    private static boolean hasPdfHeader(File file) {
+        try {
+            return FileUtils.hasPdfHeader(file.toPath());
+        } catch (IOException unreadable) {
+            // Let normal processing report unreadable inputs using its existing exit behavior.
+            return false;
+        }
+    }
+
+    private static boolean isSameInput(File first, File second) {
+        try {
+            return Files.isSameFile(first.toPath(), second.toPath());
+        } catch (IOException unreadable) {
+            // Do not suppress a collision when the inputs cannot be confirmed to be identical.
+            return false;
+        }
     }
 
     private static void configureLogging(boolean quiet) {
