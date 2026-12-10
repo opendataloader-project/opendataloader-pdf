@@ -1533,7 +1533,7 @@ wheels = [
 
 [[package]]
 name = "opendataloader-pdf"
-version = "2.5.26.dev0"
+version = "2.6.1.dev0"
 source = { editable = "." }
 
 [package.optional-dependencies]
