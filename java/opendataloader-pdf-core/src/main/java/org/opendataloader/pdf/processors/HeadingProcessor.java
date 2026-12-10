@@ -36,6 +36,7 @@ import org.verapdf.wcag.algorithms.entities.text.TextStyle;
 import org.verapdf.wcag.algorithms.semanticalgorithms.utils.NodeUtils;
 
 import java.util.*;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -45,6 +46,8 @@ import java.util.regex.Pattern;
 public class HeadingProcessor {
     private static final double HEADING_PROBABILITY = 0.75;
     private static final double BULLETED_HEADING_PROBABILITY = 0.1;
+    private static final Pattern EQUATION_NUMBER =
+            Pattern.compile("[\\(\\[](eq\\.?\\s*)?\\d+([a-z]|\\.\\d+)?[\\)\\]]$");
 
     /**
      * Processes content to identify and mark headings.
@@ -312,8 +315,9 @@ public class HeadingProcessor {
         String trimmed = value.trim();
         if (trimmed.isEmpty()) return false;
 
-        String expr = trimmed.replaceFirst("\\s*[\\(\\[](eq\\.?\\s*)?\\d+([a-z]|\\.\\d+)?[\\)\\]]\\s*$", "");
-        boolean hasEqNumber = expr.length() < trimmed.length();
+        Matcher equationNumber = EQUATION_NUMBER.matcher(trimmed);
+        boolean hasEqNumber = equationNumber.find();
+        String expr = hasEqNumber ? trimmed.substring(0, equationNumber.start()) : trimmed;
 
         boolean hasMathSymbols = containsMathOperators(expr);
         boolean hasArithmeticOrMathOps = containsArithmeticOrMathOperators(expr);
