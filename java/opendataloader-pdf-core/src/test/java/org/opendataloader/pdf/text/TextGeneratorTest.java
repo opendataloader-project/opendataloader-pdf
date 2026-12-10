@@ -94,6 +94,57 @@ class TextGeneratorTest {
             "the text of the list items in the cell is missing");
     }
 
+    /**
+     * #968: a cell that spans rows or columns is at every position it covers. The text writer wrote it at each
+     * of them, so a department cell that spans two contact rows was written on both. The Markdown and HTML
+     * writers write it once, where it starts.
+     */
+    @Test
+    void cellSpanningRowsIsWrittenOnlyOnItsFirstRow() {
+        TableBorderCell department = cell(0, 0, 2, 1, "Press Office");
+        TableBorderRow first = new TableBorderRow(0, 2, null);
+        first.getCells()[0] = department;
+        first.getCells()[1] = cell(0, 1, 1, 1, "Kim 02-123-4567");
+        TableBorderRow second = new TableBorderRow(1, 2, null);
+        second.getCells()[0] = department;
+        second.getCells()[1] = cell(1, 1, 1, 1, "Lee 02-123-4568");
+        TableBorder table = new TableBorder(null, new TableBorderRow[]{first, second}, 2, 2);
+
+        assertEquals("Press Office\tKim 02-123-4567" + System.lineSeparator() + "Lee 02-123-4568",
+            write(table).trim(), "the cell that spans two rows is written on both rows");
+    }
+
+    @Test
+    void cellSpanningColumnsIsWrittenOnce() {
+        TableBorderCell title = cell(0, 0, 1, 2, "Contacts");
+        TableBorderRow row = new TableBorderRow(0, 2, null);
+        row.getCells()[0] = title;
+        row.getCells()[1] = title;
+
+        assertEquals("Contacts", write(new TableBorder(null, new TableBorderRow[]{row}, 1, 2)).trim(),
+            "the cell that spans two columns is written twice in its row");
+    }
+
+    @Test
+    void cellSpanningRowsInATableInACellIsWrittenOnce() {
+        TableBorderCell department = cell(0, 0, 2, 1, "Press Office");
+        TableBorderRow first = new TableBorderRow(0, 2, null);
+        first.getCells()[0] = department;
+        first.getCells()[1] = cell(0, 1, 1, 1, "Kim");
+        TableBorderRow second = new TableBorderRow(1, 2, null);
+        second.getCells()[0] = department;
+        second.getCells()[1] = cell(1, 1, 1, 1, "Lee");
+        TableBorder inner = new TableBorder(null, new TableBorderRow[]{first, second}, 2, 2);
+        TableBorderRow outerRow = new TableBorderRow(0, 1, null);
+        TableBorderCell outerCell = new TableBorderCell(0, 0, 1, 1, null);
+        outerCell.addContentObject(inner);
+        outerRow.getCells()[0] = outerCell;
+
+        assertEquals("Press Office Kim Lee",
+            write(new TableBorder(null, new TableBorderRow[]{outerRow}, 1, 1)).trim(),
+            "the cell that spans two rows of the inner table is written twice");
+    }
+
     private static String write(IObject content) {
         StringWriter out = new StringWriter();
         new TextGenerator(out, new Config()).writeToText(List.of(List.of(content)));
@@ -113,6 +164,12 @@ class TextGeneratorTest {
         item.add(new TextLine(chunk));
         item.setLabelLength(3);
         return item;
+    }
+
+    private static TableBorderCell cell(int row, int col, int rowSpan, int colSpan, String text) {
+        TableBorderCell cell = new TableBorderCell(row, col, rowSpan, colSpan, null);
+        cell.addContentObject(paragraph(text));
+        return cell;
     }
 
     private static TableBorder table(String... cells) {
