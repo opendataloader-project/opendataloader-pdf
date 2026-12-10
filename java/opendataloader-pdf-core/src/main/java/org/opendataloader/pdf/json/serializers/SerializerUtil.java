@@ -147,7 +147,7 @@ public class SerializerUtil {
 
     /**
      * Maps an extraction JSON `type` (plus heading level when relevant) to the
-     * PDF/UA structure tag that AutoTaggingProcessor will emit for the node.
+     * PDF/UA structure tag of the node.
      * Returns null when the node has no canonical PDF/UA tag (e.g. text chunks
      * that live below the structure-element granularity).
      */

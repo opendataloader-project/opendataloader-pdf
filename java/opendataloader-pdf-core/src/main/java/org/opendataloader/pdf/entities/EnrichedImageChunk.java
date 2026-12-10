@@ -24,7 +24,6 @@ import org.verapdf.wcag.algorithms.entities.content.ImageChunk;
  * box overlaps a Java-extracted ImageChunk. The description is matched by
  * bounding-box IoU in HybridDocumentProcessor and propagated to:
  * <ul>
- *   <li>AutoTaggingProcessor — inserts /Alt into the Figure struct element</li>
  *   <li>ImageSerializer — writes "alt" field to JSON output</li>
  *   <li>MarkdownGenerator / HtmlGenerator — uses description as alt text</li>
  * </ul>
@@ -61,7 +60,7 @@ public class EnrichedImageChunk extends ImageChunk {
         super(source.getBoundingBox());
         // Copy index so serializers can reference the image file
         setIndex(source.getIndex());
-        // Copy stream infos so MCID / struct-tree linkage is preserved
+        // Copy stream infos so the link to the operators that draw the image is kept
         getStreamInfos().addAll(source.getStreamInfos());
         this.description = description;
         this.altSource = altSource;

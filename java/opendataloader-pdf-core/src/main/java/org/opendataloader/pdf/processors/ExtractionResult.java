@@ -26,7 +26,8 @@ import java.util.Map;
 
 /**
  * Internal result of the extraction pipeline (preprocessing + content extraction + sanitization).
- * Carries the extracted contents and timing metadata for use by AutoTagger.
+ * Carries the extracted contents and timing metadata, for the output writers and for libraries
+ * that build on the extraction.
  *
  * <p>Implements {@link AutoCloseable} for use with try-with-resources. The caller is
  * responsible for closing this result, which releases the PDF document: the handle on the
@@ -79,9 +80,8 @@ public class ExtractionResult implements AutoCloseable {
      * Releases the PDF resources of this extraction, as {@link DocumentProcessor#processFile}
      * does after it writes the output: closes the document and clears the static containers.
      *
-     * <p>{@link org.opendataloader.pdf.api.AutoTagger#tag(ExtractionResult, Float)} gives the same
-     * document to its {@link org.opendataloader.pdf.api.TaggingResult}. Close the
-     * {@code TaggingResult} first. A call to this method after it is safe.
+     * <p>A caller that holds the same document after the extraction, for example one that it
+     * changed in place, closes it first. A call to this method after it is safe.
      *
      * <p>The static containers hold one document at a time. While they hold the document of a
      * later extraction, this method only closes the document of this extraction, on a new thread,

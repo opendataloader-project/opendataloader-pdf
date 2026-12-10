@@ -21,11 +21,10 @@ import org.opendataloader.pdf.processors.ExtractionResult;
 import java.io.IOException;
 
 /**
- * Writes configured output files (JSON, Markdown, HTML, PDF, text, images,
- * tagged PDF) from a pre-computed {@link ExtractionResult}.
+ * Writes configured output files (JSON, Markdown, HTML, PDF, text, images)
+ * from a pre-computed {@link ExtractionResult}.
  *
- * <p>Use this when you have already run extraction once (e.g. via
- * {@link AutoTagger#tag(ExtractionResult, Float)}) and want to emit file
+ * <p>Use this when you have already run extraction once and want to emit file
  * outputs from that same result without re-extracting.
  *
  * <p>Typical two-phase usage:
@@ -40,13 +39,10 @@ import java.io.IOException;
  *         org.opendataloader.pdf.processors.DocumentProcessor.extractContents(
  *             "input.pdf", config)) {
  *
- *     // Phase 2a: write output files
+ *     // Phase 2: write output files
  *     OutputWriter.writeOutputs("input.pdf", extraction, config);
  *
- *     // Phase 2b: tag in-memory and reuse the same extraction
- *     try (TaggingResult tagged = AutoTagger.tag(extraction, null)) {
- *         // ... use tagged.getDocument()
- *     }
+ *     // ... use extraction.getContents() for other work on the same result
  * }
  * }</pre>
  *
@@ -61,16 +57,15 @@ public final class OutputWriter {
     /**
      * Writes the output files configured on {@code config} (e.g.
      * {@code generateJSON}, {@code generateMarkdown}, {@code generateHtml},
-     * {@code generatePDF}, {@code generateTaggedPDF}, {@code generateText})
+     * {@code generatePDF}, {@code generateText})
      * using the supplied pre-computed extraction.
      *
      * <p>This method does <em>not</em> re-run extraction. Output behaviour is
      * identical to {@link OpenDataLoaderPDF#processFile} for the same
-     * {@link Config}, including stdout mode, image directory resolution, and
-     * tagged-PDF generation.
+     * {@link Config}, including stdout mode and image directory resolution.
      *
      * @param inputPdfName path to the input PDF file (used for filename derivation
-     *                     and tagged-PDF / annotated-PDF re-saves; not re-parsed)
+     *                     and the annotated-PDF re-save; not re-parsed)
      * @param extraction   pre-computed extraction result (from
      *                     {@code DocumentProcessor.extractContents})
      * @param config       configuration controlling which output formats to emit

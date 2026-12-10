@@ -17,10 +17,9 @@ package org.opendataloader.pdf.issues;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
-import org.opendataloader.pdf.api.AutoTagger;
 import org.opendataloader.pdf.api.Config;
+import org.opendataloader.pdf.api.OpenDataLoaderPDF;
 import org.opendataloader.pdf.api.OutputWriter;
-import org.opendataloader.pdf.api.TaggingResult;
 import org.opendataloader.pdf.processors.DocumentProcessor;
 import org.opendataloader.pdf.processors.ExtractionResult;
 import org.opendataloader.pdf.testsupport.TestSamples;
@@ -40,8 +39,7 @@ import static org.opendataloader.pdf.issues.Issue779ExtractionCloseTest.writeSam
 
 /**
  * Issue #783: if {@code DocumentProcessor.extractContents} throws after it opened the veraPDF
- * document, the caller gets no {@code ExtractionResult} and cannot close the document.
- * {@code AutoTagger.tag(String, Config, Float)} has the same problem. Before the fix, the input
+ * document, the caller gets no {@code ExtractionResult} and cannot close the document. Before the fix, the input
  * file stayed open, and the temporary file ({@code tmp_pdf_file*.pdf}) of the embedded font
  * program stayed in {@code java.io.tmpdir}, also after the JVM exited.
  *
@@ -54,22 +52,7 @@ class Issue783FailedExtractionCloseTest {
 
     @AfterAll
     static void shutdownHybridClients() {
-        AutoTagger.shutdown();
-    }
-
-    @Test
-    void tagReleasesTheDocumentWhenTheExtractionThrows() throws Exception {
-        Path directory = TestSamples.emptyDirectory("issue-783-tag");
-        Path input = writeSample(directory.resolve("input.pdf"));
-
-        Set<String> before = veraPdfTemporaryFiles();
-        assertThatThrownBy(() -> {
-            try (TaggingResult ignored = AutoTagger.tag(input.toString(), hybridWithoutBackend(), null)) {
-                ignored.saveTo(directory.resolve("input_tagged.pdf").toString());
-            }
-        }).isInstanceOf(IOException.class);
-
-        assertReleased(before);
+        OpenDataLoaderPDF.shutdown();
     }
 
     @Test

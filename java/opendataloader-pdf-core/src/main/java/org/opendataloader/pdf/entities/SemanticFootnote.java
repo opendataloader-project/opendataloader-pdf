@@ -20,7 +20,6 @@ import org.verapdf.wcag.algorithms.entities.enums.SemanticType;
 
 /**
  * Represents a footnote/endnote element.
- * Maps to PDF 2.0 FENote structure element in AutoTaggingProcessor.
  */
 public class SemanticFootnote extends SemanticParagraph {
     public SemanticFootnote() {

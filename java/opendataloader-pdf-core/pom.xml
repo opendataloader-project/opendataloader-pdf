@@ -102,7 +102,7 @@
             <artifactId>verapdf-xmp-core</artifactId>
         </dependency>
         <!--
-          PDFBox is used directly by PDFWriter and PDFStreamWriter, so it is
+          PDFBox is used directly by PDFWriter, so it is
           declared here rather than inherited
           through wcag-algorithms. Version comes from the parent pom, held at
           what wcag-algorithms itself requires.
@@ -110,14 +110,6 @@
         <dependency>
             <groupId>org.apache.pdfbox</groupId>
             <artifactId>pdfbox</artifactId>
-        </dependency>
-        <!-- PDFStreamWriter imports org.apache.pdfbox.io.IOUtils, which lives in
-             pdfbox-io rather than the pdfbox artifact. Version comes with the
-             pdfbox dependency above. -->
-        <dependency>
-            <groupId>org.apache.pdfbox</groupId>
-            <artifactId>pdfbox-io</artifactId>
-            <version>${pdfbox.version}</version>
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>

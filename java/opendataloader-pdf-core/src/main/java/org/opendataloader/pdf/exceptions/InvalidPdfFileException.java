@@ -52,7 +52,6 @@ import java.io.IOException;
  *   <li>{@code DocumentProcessor.processFileWithResult(String, Config)}</li>
  *   <li>{@code DocumentProcessor.extractContents(String, Config)}</li>
  *   <li>{@code DocumentProcessor.preprocessing(String, Config)}</li>
- *   <li>{@code AutoTagger.tag(String, Config, Float)}</li>
  * </ul>
  */
 public class InvalidPdfFileException extends IOException {

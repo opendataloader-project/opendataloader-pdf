@@ -81,7 +81,6 @@ class Type3D0GlyphRegressionTest {
         Config config = new Config();
         config.setOutputFolder(dir.toString());
         config.setGenerateJSON(true);
-        config.setGenerateTaggedPDF(true);
 
         DocumentProcessor.processFile(source.toString(), config);
 
@@ -89,7 +88,6 @@ class Type3D0GlyphRegressionTest {
         assertThat(json.toFile()).as("JSON").isFile();
         assertThat(new String(Files.readAllBytes(json), StandardCharsets.UTF_8)).as("JSON text")
             .contains(TYPE3_TEXT);
-        assertThat(dir.resolve(name + "_tagged.pdf").toFile()).as("tagged PDF").isFile();
     }
 
     /** One page with a line in Helvetica, a line in a Type3 font, and one more line in Helvetica. */

@@ -21,16 +21,6 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import mockwebserver3.MockResponse;
 import mockwebserver3.MockWebServer;
-import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.contentstream.operator.Operator;
-import org.apache.pdfbox.cos.COSArray;
-import org.apache.pdfbox.cos.COSBase;
-import org.apache.pdfbox.cos.COSDictionary;
-import org.apache.pdfbox.cos.COSInteger;
-import org.apache.pdfbox.cos.COSName;
-import org.apache.pdfbox.cos.COSObject;
-import org.apache.pdfbox.cos.COSString;
-import org.apache.pdfbox.pdfparser.PDFStreamParser;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -49,19 +39,12 @@ import org.opendataloader.pdf.processors.DocumentProcessor;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Review tests for #722: the text of a backend node in hybrid mode (docling-fast).
@@ -75,7 +58,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * and serves the response with MockWebServer. To run them, put this file in
  * {@code java/opendataloader-pdf-core/src/test/java/org/opendataloader/pdf/issues/} and run, in
  * {@code java/}: {@code mvn -pl opendataloader-pdf-core -am test -Dtest=Review722_HybridNodeTextTest}.
- * The tagged-PDF checks read which marked content the structure tree references.
  */
 class Review722_HybridNodeTextTest {
 
@@ -135,7 +117,7 @@ class Review722_HybridNodeTextTest {
     void eachNumberStaysInItsOwnColumn(@TempDir Path dir) throws Exception {
         Path pdf = writeTable(dir.resolve("similar-neighbour.pdf"), T1, T1_COLS, T1_TOP, false);
         enqueue(server, tableResponse(T1, T1_COLS, T1_TOP));
-        assertEquals(toLists(T1), markdownCells(convert(server, dir, pdf, false)),
+        assertEquals(toLists(T1), markdownCells(convert(server, dir, pdf)),
             "Markdown table cells (expected: the text drawn in each cell)");
     }
 
@@ -143,7 +125,7 @@ class Review722_HybridNodeTextTest {
     void aHeaderCellDoesNotTakeALongerNeighbour(@TempDir Path dir) throws Exception {
         Path pdf = writeTable(dir.resolve("header-neighbour.pdf"), T2, T2_COLS, T2_TOP, true);
         enqueue(server, tableResponse(T2, T2_COLS, T2_TOP));
-        List<List<String>> rows = markdownCells(convert(server, dir, pdf, false));
+        List<List<String>> rows = markdownCells(convert(server, dir, pdf));
         assertEquals(List.of(T2[0]), rows.isEmpty() ? List.of() : rows.get(0),
             "the header row in Markdown (expected: the text drawn in each cell): " + rows);
     }
@@ -152,7 +134,7 @@ class Review722_HybridNodeTextTest {
     void aLabelCellDoesNotTakeTheNumberNextToIt(@TempDir Path dir) throws Exception {
         Path pdf = writeTable(dir.resolve("shorter-neighbour.pdf"), T2, T2_COLS, T2_TOP, true);
         enqueue(server, tableResponse(T2, T2_COLS, T2_TOP));
-        List<List<String>> rows = markdownCells(convert(server, dir, pdf, false));
+        List<List<String>> rows = markdownCells(convert(server, dir, pdf));
         assertEquals(List.of(T2[1]), rows.size() < 2 ? List.of() : rows.get(1),
             "the body row in Markdown (expected: the text drawn in each cell): " + rows);
     }
@@ -161,32 +143,8 @@ class Review722_HybridNodeTextTest {
     void aLabelCellAsLongAsItsNeighbourKeepsOnlyItsOwnText(@TempDir Path dir) throws Exception {
         Path pdf = writeTable(dir.resolve("equal-neighbour.pdf"), T3, T2_COLS, T2_TOP, true);
         enqueue(server, tableResponse(T3, T2_COLS, T2_TOP));
-        assertEquals(toLists(T3), markdownCells(convert(server, dir, pdf, false)),
+        assertEquals(toLists(T3), markdownCells(convert(server, dir, pdf)),
             "Markdown table cells (expected: the text drawn in each cell)");
-    }
-
-    @Test
-    void noTextOfTheTableLeavesTheStructureTree(@TempDir Path dir) throws Exception {
-        Path pdf = writeTable(dir.resolve("tagged-cells.pdf"), T1, T1_COLS, T1_TOP, false);
-        enqueue(server, tableResponse(T1, T1_COLS, T1_TOP));
-        Tagged tagged = readTagged(convert(server, dir, pdf, true));
-        assertEquals(List.of(), tagged.outside, "table text outside the structure tree; TD/TH: " + tagged.cells);
-    }
-
-    @Test
-    void noTextOfTheShortTableLeavesTheStructureTree(@TempDir Path dir) throws Exception {
-        Path pdf = writeTable(dir.resolve("tagged-short.pdf"), T2, T2_COLS, T2_TOP, true);
-        enqueue(server, tableResponse(T2, T2_COLS, T2_TOP));
-        Tagged tagged = readTagged(convert(server, dir, pdf, true));
-        assertEquals(List.of(), tagged.outside, "table text outside the structure tree; TD/TH: " + tagged.cells);
-    }
-
-    @Test
-    void eachTaggedCellHoldsTheTextOfItsOwnCell(@TempDir Path dir) throws Exception {
-        Path pdf = writeTable(dir.resolve("tagged-own.pdf"), T1, T1_COLS, T1_TOP, false);
-        enqueue(server, tableResponse(T1, T1_COLS, T1_TOP));
-        Tagged tagged = readTagged(convert(server, dir, pdf, true));
-        assertEquals(flat(T1), tagged.cells, "text of each TD/TH from its MCIDs; outside the tree: " + tagged.outside);
     }
 
     // ---- Text outside tables ----
@@ -199,11 +157,10 @@ class Review722_HybridNodeTextTest {
     void shortNumberedListItemsKeepTheirNumbers(@TempDir Path dir) throws Exception {
         Path pdf = writeShortList(dir.resolve("short-list.pdf"));
         enqueue(server, listResponse());
-        Path md = convert(server, dir, pdf, true);
+        Path md = convert(server, dir, pdf);
         String markdown = Files.readString(md);
         assertEquals(List.of(List.of("1 Yes", "2 No", "3 Maybe")), numberedLists(markdown),
             "numbered lists as a CommonMark reader shows them:\n" + markdown);
-        assertEquals(List.of(), readTagged(md).outside, "list text outside the structure tree");
     }
 
     static final String HEADING = "Results";
@@ -214,19 +171,18 @@ class Review722_HybridNodeTextTest {
     void noWordOfTheParagraphBelowAHeadingIsLost(@TempDir Path dir) throws Exception {
         Path pdf = writeHeadingParagraph(dir.resolve("heading-paragraph.pdf"));
         enqueue(server, headingParagraphResponse());
-        Path md = convert(server, dir, pdf, true);
+        Path md = convert(server, dir, pdf);
         String markdown = Files.readString(md);
         for (String word : (HEADING + " " + LINE1 + " " + LINE2).split(" ")) {
             assertEquals(1, count(markdown, word), "the word '" + word + "' once in Markdown:\n" + markdown);
         }
-        assertEquals(List.of(), readTagged(md).outside, "text outside the structure tree");
     }
 
     @Test
     void aHeadingHoldsOnlyItsOwnWords(@TempDir Path dir) throws Exception {
         Path pdf = writeHeadingParagraph(dir.resolve("heading-own.pdf"));
         enqueue(server, headingParagraphResponse());
-        String markdown = Files.readString(convert(server, dir, pdf, false));
+        String markdown = Files.readString(convert(server, dir, pdf));
         List<String> headings = new ArrayList<>();
         StringBuilder body = new StringBuilder();
         for (String line : markdown.split("\n")) {
@@ -245,7 +201,7 @@ class Review722_HybridNodeTextTest {
     void everyTextElementInJsonKeepsItsFont(@TempDir Path dir) throws Exception {
         Path pdf = writeHeadingParagraph(dir.resolve("font.pdf"));
         enqueue(server, headingParagraphResponse());
-        Path md = convert(server, dir, pdf, false);
+        Path md = convert(server, dir, pdf);
         JsonNode json = MAPPER.readTree(md.resolveSibling("font.json").toFile());
         List<String> missing = new ArrayList<>();
         withoutFont(json, missing);
@@ -445,13 +401,12 @@ class Review722_HybridNodeTextTest {
             .addHeader("Content-Type", "application/json").build());
     }
 
-    /** Converts with docling-fast in full mode; returns the Markdown file (JSON and tagged PDF beside it). */
-    static Path convert(MockWebServer server, Path dir, Path pdf, boolean tagged) throws Exception {
+    /** Converts with docling-fast in full mode; returns the Markdown file (the JSON file beside it). */
+    static Path convert(MockWebServer server, Path dir, Path pdf) throws Exception {
         Config config = new Config();
         config.setOutputFolder(dir.toString());
         config.setGenerateJSON(true);
         config.setGenerateMarkdown(true);
-        config.setGenerateTaggedPDF(tagged);
         config.setHybrid("docling-fast");
         config.getHybridConfig().setMode("full");
         config.getHybridConfig().setUrl(server.url("").toString().replaceAll("/$", ""));
@@ -533,15 +488,6 @@ class Review722_HybridNodeTextTest {
         return n;
     }
 
-    /** The elements of a table, row by row. */
-    static List<String> flat(String[][] cells) {
-        List<String> out = new ArrayList<>();
-        for (String[] row : cells) {
-            out.addAll(List.of(row));
-        }
-        return out;
-    }
-
     /** Adds the content of each JSON text element that has no font name or no text color. */
     static void withoutFont(JsonNode node, List<String> out) {
         if (node.isObject()) {
@@ -552,158 +498,6 @@ class Review722_HybridNodeTextTest {
             node.elements().forEachRemaining(child -> withoutFont(child, out));
         } else if (node.isArray()) {
             node.elements().forEachRemaining(child -> withoutFont(child, out));
-        }
-    }
-
-    /**
-     * The text of each TD/TH (from its MCIDs), and the shown text that is outside the structure tree:
-     * in an artifact, with no MCID, or with an MCID that no structure element references.
-     */
-    static final class Tagged {
-        final List<String> cells = new ArrayList<>();
-        final List<String> outside = new ArrayList<>();
-    }
-
-    static Tagged readTagged(Path md) throws IOException {
-        Path pdf = md.resolveSibling(md.getFileName().toString().replace(".md", "_tagged.pdf"));
-        assertTrue(Files.isRegularFile(pdf), "tagged PDF " + pdf);
-        Tagged out = new Tagged();
-        try (PDDocument doc = Loader.loadPDF(pdf.toFile())) {
-            COSBase root = doc.getDocumentCatalog().getCOSObject()
-                .getDictionaryObject(COSName.getPDFName("StructTreeRoot"));
-            assertTrue(root instanceof COSDictionary, "the tagged PDF has a structure tree");
-            List<Integer> referenced = new ArrayList<>();
-            addMcids(((COSDictionary) root).getDictionaryObject(COSName.K), referenced);
-            Map<Integer, StringBuilder> mcidText = new HashMap<>();
-            readContent(doc, mcidText, new HashSet<>(referenced), out.outside);
-            collectCells(root, mcidText, out.cells);
-        }
-        return out;
-    }
-
-    private static void readContent(PDDocument doc, Map<Integer, StringBuilder> mcidText, Set<Integer> referenced,
-                                    List<String> outside) throws IOException {
-        PDPage page = doc.getPage(0);
-        COSBase props = page.getResources() == null ? null
-            : page.getResources().getCOSObject().getDictionaryObject(COSName.PROPERTIES);
-        List<Object> tokens = new PDFStreamParser(page).parse();
-        Deque<Object[]> stack = new ArrayDeque<>();
-        for (int i = 0; i < tokens.size(); i++) {
-            if (!(tokens.get(i) instanceof Operator)) {
-                continue;
-            }
-            String op = ((Operator) tokens.get(i)).getName();
-            if ("BDC".equals(op)) {
-                String tag = tokens.get(i - 2) instanceof COSName ? ((COSName) tokens.get(i - 2)).getName() : "?";
-                Object operand = tokens.get(i - 1);
-                if (operand instanceof COSName && props instanceof COSDictionary) {
-                    operand = ((COSDictionary) props).getDictionaryObject((COSName) operand);
-                }
-                Integer mcid = null;
-                if (operand instanceof COSDictionary) {
-                    COSBase m = ((COSDictionary) operand).getDictionaryObject(COSName.MCID);
-                    if (m instanceof COSInteger) {
-                        mcid = ((COSInteger) m).intValue();
-                    }
-                }
-                stack.push(new Object[]{tag, mcid});
-            } else if ("BMC".equals(op)) {
-                stack.push(new Object[]{((COSName) tokens.get(i - 1)).getName(), null});
-            } else if ("EMC".equals(op) && !stack.isEmpty()) {
-                stack.pop();
-            } else if (("Tj".equals(op) && tokens.get(i - 1) instanceof COSString)
-                    || ("TJ".equals(op) && tokens.get(i - 1) instanceof COSArray)) {
-                String s = shownText(tokens.get(i - 1));
-                if (s.isBlank()) {
-                    continue;
-                }
-                boolean artifact = false;
-                Integer mcid = null;
-                for (Object[] e : stack) {
-                    if ("Artifact".equals(e[0])) {
-                        artifact = true;
-                    }
-                    if (mcid == null && e[1] != null) {
-                        mcid = (Integer) e[1];
-                    }
-                }
-                if (artifact || mcid == null || !referenced.contains(mcid)) {
-                    outside.add(s);
-                } else {
-                    StringBuilder sb = mcidText.computeIfAbsent(mcid, k -> new StringBuilder());
-                    if (sb.length() > 0) {
-                        sb.append(' ');
-                    }
-                    sb.append(s);
-                }
-            }
-        }
-    }
-
-    private static String shownText(Object operand) {
-        if (operand instanceof COSString) {
-            return ((COSString) operand).getString();
-        }
-        StringBuilder sb = new StringBuilder();
-        for (COSBase b : (COSArray) operand) {
-            if (b instanceof COSString) {
-                sb.append(((COSString) b).getString());
-            }
-        }
-        return sb.toString();
-    }
-
-    private static void collectCells(COSBase node, Map<Integer, StringBuilder> mcidText, List<String> out) {
-        COSBase base = node instanceof COSObject ? ((COSObject) node).getObject() : node;
-        if (base instanceof COSArray) {
-            for (COSBase kid : (COSArray) base) {
-                collectCells(kid, mcidText, out);
-            }
-            return;
-        }
-        if (!(base instanceof COSDictionary)) {
-            return;
-        }
-        COSDictionary dict = (COSDictionary) base;
-        COSName type = dict.getCOSName(COSName.S);
-        if (type != null && ("TD".equals(type.getName()) || "TH".equals(type.getName()))) {
-            List<Integer> mcids = new ArrayList<>();
-            addMcids(dict.getDictionaryObject(COSName.K), mcids);
-            StringBuilder sb = new StringBuilder();
-            for (Integer mcid : mcids) {
-                StringBuilder t = mcidText.get(mcid);
-                if (t != null) {
-                    if (sb.length() > 0) {
-                        sb.append(' ');
-                    }
-                    sb.append(t);
-                }
-            }
-            out.add(sb.toString().replaceAll("\\s+", " ").trim());
-            return;
-        }
-        COSBase kids = dict.getDictionaryObject(COSName.K);
-        if (kids != null) {
-            collectCells(kids, mcidText, out);
-        }
-    }
-
-    private static void addMcids(COSBase node, List<Integer> mcids) {
-        COSBase base = node instanceof COSObject ? ((COSObject) node).getObject() : node;
-        if (base instanceof COSInteger) {
-            mcids.add(((COSInteger) base).intValue());
-        } else if (base instanceof COSArray) {
-            for (COSBase kid : (COSArray) base) {
-                addMcids(kid, mcids);
-            }
-        } else if (base instanceof COSDictionary) {
-            COSDictionary dict = (COSDictionary) base;
-            COSBase mcid = dict.getDictionaryObject(COSName.MCID);
-            if (mcid instanceof COSInteger) {
-                mcids.add(((COSInteger) mcid).intValue());
-            } else {
-                addMcids(dict.getDictionaryObject(COSName.K), mcids);
-            }
         }
     }
 }

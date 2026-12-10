@@ -180,7 +180,6 @@ describe('convertBytes() and the JAR', () => {
     [{ imageDir: 'images' }, 'imageDir'],
     [{ imageOutput: 'external' }, 'imageOutput'],
     [{ format: 'pdf' }, 'format'],
-    [{ format: 'tagged-pdf' }, 'format'],
     [{ format: 'json,markdown' }, 'format'],
     [{ format: ['json', 'markdown'] }, 'format'],
     [{ name: '../document' }, 'name'],

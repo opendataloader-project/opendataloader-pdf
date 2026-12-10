@@ -37,8 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * Regression test for PDFDLOSP-26: every {@code --format} value must emit
  * exactly one INFO-level "Created &lt;path&gt;" log line after writing its
- * output. Tagged-PDF previously skipped this log because
- * {@code AutoTaggingProcessor.createTaggedPDF()} had no {@code Logger}.
+ * output.
  */
 class FormatLogRegressionTest {
 
@@ -46,7 +45,7 @@ class FormatLogRegressionTest {
     Path tempDir;
 
     @ParameterizedTest(name = "--format {0} emits exactly one Created log")
-    @ValueSource(strings = {"json", "text", "html", "pdf", "markdown", "tagged-pdf"})
+    @ValueSource(strings = {"json", "text", "html", "pdf", "markdown"})
     void formatEmitsExactlyOneCreatedLog(String format) throws IOException {
         Path pdf = createMinimalPdf(tempDir.resolve("in.pdf"));
         Path outDir = tempDir.resolve(format);

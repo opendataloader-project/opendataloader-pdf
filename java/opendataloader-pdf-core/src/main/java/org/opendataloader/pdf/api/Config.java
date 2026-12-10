@@ -59,7 +59,6 @@ public class Config {
     private boolean keepLineBreaks = false;
     private boolean isGenerateJSON = true;
     private boolean isGenerateText = false;
-    private boolean isGenerateTaggedPDF = false;
     private boolean useStructTree = false;
     private boolean useHTMLInMarkdown = false;
     private boolean addImageToMarkdown = false;
@@ -194,7 +193,7 @@ public class Config {
     }
 
     /**
-     * Checks if a new PDF with tagged structure is generated.
+     * Checks if the annotated PDF ({@code <name>_annotated.pdf}, the input with the boxes of the elements) is generated.
      *
      * @return true if PDF generation is enabled, false otherwise.
      */
@@ -203,7 +202,7 @@ public class Config {
     }
 
     /**
-     * Enables or disables generation of a new, tagged PDF.
+     * Enables or disables generation of the annotated PDF ({@code <name>_annotated.pdf}).
      *
      * @param generatePDF true to enable, false to disable.
      */
@@ -263,14 +262,6 @@ public class Config {
      */
     public void setGenerateText(boolean generateText) {
         isGenerateText = generateText;
-    }
-
-    public boolean isGenerateTaggedPDF() {
-        return isGenerateTaggedPDF;
-    }
-
-    public void setGenerateTaggedPDF(boolean generateTaggedPDF) {
-        isGenerateTaggedPDF = generateTaggedPDF;
     }
 
     /**

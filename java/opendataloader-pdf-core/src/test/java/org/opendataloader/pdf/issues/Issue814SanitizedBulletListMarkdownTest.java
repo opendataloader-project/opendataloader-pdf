@@ -15,14 +15,10 @@
  */
 package org.opendataloader.pdf.issues;
 
-import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.contentstream.operator.Operator;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSInteger;
 import org.apache.pdfbox.cos.COSName;
-import org.apache.pdfbox.cos.COSString;
-import org.apache.pdfbox.pdfparser.PDFStreamParser;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDResources;
@@ -44,11 +40,8 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Deque;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
@@ -136,19 +129,6 @@ class Issue814SanitizedBulletListMarkdownTest {
             "JSON list items are not the sanitized items: " + out.json);
     }
 
-    /**
-     * The tagged PDF marks the glyphs of the source, so a replacement does not move the label glyphs out of
-     * the {@code Lbl}. The match "-----@x.com" starts in the label.
-     */
-    @Test
-    void taggedPdfKeepsTheGlyphsOfASanitizedLabelInTheLabel() throws IOException {
-        Output out = convert("short-label-tagged", "Disc", labels(SHORT_LABEL), "@x.com",
-            SANITIZE.andThen(config -> config.setGenerateTaggedPDF(true)));
-        List<String> expected = Arrays.asList("Lbl " + SHORT_LABEL, "LBody @x.com", "Lbl " + SHORT_LABEL, "LBody @x.com");
-        assertEquals(expected, getMarkedText(out.dir.resolve("short-label-tagged_tagged.pdf")),
-            "the tagged PDF moved the glyphs of a sanitized label");
-    }
-
     private static String[] labels(String label) {
         return new String[]{label, label};
     }
@@ -172,31 +152,6 @@ class Issue814SanitizedBulletListMarkdownTest {
         options.accept(config);
         DocumentProcessor.processFile(pdf.toString(), config);
         return new Output(dir, Files.readString(dir.resolve(name + ".md")), Files.readString(dir.resolve(name + ".json")));
-    }
-
-    /** The text of each text-show operator on page 1, after the structure type of its marked-content sequence. */
-    private static List<String> getMarkedText(Path pdf) throws IOException {
-        List<String> result = new ArrayList<>();
-        try (PDDocument doc = Loader.loadPDF(pdf.toFile())) {
-            Deque<String> types = new ArrayDeque<>();
-            List<Object> operands = new ArrayList<>();
-            for (Object token : new PDFStreamParser(doc.getPage(0)).parse()) {
-                if (!(token instanceof Operator)) {
-                    operands.add(token);
-                    continue;
-                }
-                String operator = ((Operator) token).getName();
-                if (("BDC".equals(operator) || "BMC".equals(operator)) && operands.get(0) instanceof COSName) {
-                    types.push(((COSName) operands.get(0)).getName());
-                } else if ("EMC".equals(operator) && !types.isEmpty()) {
-                    types.pop();
-                } else if ("Tj".equals(operator) && operands.get(0) instanceof COSString && !types.isEmpty()) {
-                    result.add(types.peek() + " " + ((COSString) operands.get(0)).getString());
-                }
-                operands.clear();
-            }
-        }
-        return result;
     }
 
     /**

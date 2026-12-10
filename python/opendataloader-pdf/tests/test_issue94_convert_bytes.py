@@ -151,7 +151,6 @@ def test_name_names_the_input_file(monkeypatch):
         ({"image_dir": "images"}, "image_dir"),
         ({"image_output": "external"}, "image_output"),
         ({"format": "pdf"}, "format"),
-        ({"format": "tagged-pdf"}, "format"),
         ({"format": "json,markdown"}, "format"),
         ({"format": ["json", "markdown"]}, "format"),
         ({"name": "../document"}, "name"),
