@@ -374,7 +374,7 @@ wheels = [
 
 [[package]]
 name = "opendataloader-pdf-mcp"
-version = "2.5.26.dev0"
+version = "2.6.1.dev0"
 source = { editable = "." }
 dependencies = [
     { name = "mcp", extra = ["cli"] },
