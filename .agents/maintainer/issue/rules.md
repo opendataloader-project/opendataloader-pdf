@@ -12,7 +12,7 @@ uv --version
 gh auth status
 curl --version         # 8.4.0 or later, for attachments and hybrid
 node -v; pnpm -v       # only for changes in java/, python/, node/, or CLI options (Node.js 22.13 or later)
-qpdf --version         # to inspect an original or a tagged PDF
+qpdf --version         # to inspect an original PDF
 ```
 
 Network hosts: github.com, api.github.com, *.githubusercontent.com, pypi.org, files.pythonhosted.org, repo.maven.apache.org, artifactory.openpreservation.org (veraPDF), registry.npmjs.org. For hybrid: huggingface.co, *.hf.co.
@@ -180,13 +180,13 @@ Use the first rung that shows the symptom:
 | Rung | Form | Use for | Example in the code |
 |:--|:--|:--|:--|
 | 1 | Objects built in the test (`TextChunk`, `BoundingBox`, `TableBorder`) | Reading order, tables, layout, text spacing | `TableBorderProcessorTest`, `XYCutPlusPlusSorterTest` |
-| 2 | PDF built in the test with PDFBox | Tables, fonts, damaged or encrypted files, images, scans, structure trees | `Issue336UndersegmentedTableTest`, `CidFontDetectionTest`, `ScannedPagePdf`, `HybridReferenceTrailerTest` |
+| 2 | PDF built in the test with PDFBox | Tables, fonts, damaged or encrypted files, images, scans, structure trees | `Issue336UndersegmentedTableTest`, `CidFontDetectionTest`, `ScannedPagePdf`, `Issue877StructTreeWithoutParentTreeTest`, `DocumentProcessorMagicNumberTest` |
 | 3 | Small PDF and its generator, both committed | Structures that the test cannot build | — |
 | 4 | Backend response JSON | Hybrid mode | `DoclingSchemaTransformerTest` |
 | 5 | Large PDF made during the test | Size, memory, time | — |
 | 6 | No sample | No rung above shows the symptom | — |
 
-Rungs 1 and 2 fit almost all bugs. PDFBox can make nearly any PDF structure. A test can also write raw bytes for a damaged file (see `HybridReferenceTrailerTest`).
+Rungs 1 and 2 fit almost all bugs. PDFBox can make nearly any PDF structure. A test can also write raw bytes for a damaged file (see `DocumentProcessorMagicNumberTest`).
 
 **Find the trigger.** A bug usually comes from the structure, not from the content. Open the original locally: `qpdf --qdf --object-streams=disable original.pdf "$WORK/qdf.pdf"`. Remove pages and objects until the symptom stops. Make that structure again with neutral content. Do not redact the original. Metadata, font subsets, alt text, ActualText, and attachments can keep its content.
 
@@ -195,7 +195,7 @@ Rungs 1 and 2 fit almost all bugs. PDFBox can make nearly any PDF structure. A t
 - Measurements: Copy the measurements of the trigger from the original: spacing, font size, gaps, counts, and sizes. If the code has a threshold, make the sample cross it. For example, veraPDF uses a temporary file only for a stream larger than 10240 bytes. A sample that has only the kind of structure can miss regressions. The first #336 sample had a 25 pt row pitch, but the reporter had 12 pt. It did not catch changes to the row tolerances.
 - Fonts: Use the standard 14 fonts, or an OFL font with its license. PDFBox ships LiberationSans (SIL OFL) at `/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf` (see `CidFontDetectionTest`). Do not use a system font.
 - Content: Use generated text and images. If a script is the trigger (Korean, Chinese, right-to-left), use short neutral text in that script.
-- Repeated text: Text near the top or the bottom of the page becomes a header or footer if it is the same on each page, or if only a number in it changes. The default output leaves out headers and footers (`--include-header-footer` adds them). A tagged PDF marks them as artifacts, without an `/MCID`. If the test needs body text, give each page different text. Check the element that the test is about: its type in the JSON, or an `/MCID` on its text in the tagged PDF. An `/MCID` somewhere on the page does not prove it.
+- Repeated text: Text near the top or the bottom of the page becomes a header or footer if it is the same on each page, or if only a number in it changes. The default output leaves out headers and footers (`--include-header-footer` adds them). If the test needs body text, give each page different text. Check the element that the test is about: its type in the JSON. Text somewhere on the page does not prove it.
 - Symptom: Run `before` on the sample. It must show the same symptom as the original. If it does not, add structure until it does.
 - Output: Write the sample and the output to `TestSamples.emptyDirectory("<name>")`. The name uses lowercase letters, digits, and hyphens. Git ignores `target/test-samples/`.
 

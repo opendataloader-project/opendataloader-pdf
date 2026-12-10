@@ -22,9 +22,9 @@ Start from the closest example.
 | Reading order, layout | objects | `processors/readingorder/XYCutPlusPlusSorterTest` |
 | Bordered tables with text | PDFBox | `issues/Issue336UndersegmentedTableTest` |
 | Fonts without a Unicode mapping (CID font, no ToUnicode; LiberationSans from PDFBox) | PDFBox | `processors/CidFontDetectionTest` |
-| Tagged structure: `L`, `LI`, `Lbl`, `LBody`, marked content, ParentTree | PDFBox | `processors/TaggedPdfMarkedContentTest`, `processors/ParentTreeOrderTest` |
+| Structure tree of the input (`--use-struct-tree`): `L`, `LI`, `Lbl`, `LBody`, marked content, ParentTree | PDFBox | `issues/Review805_ListMarkersTest`, `issues/Issue877StructTreeWithoutParentTreeTest` |
 | Scanned pages | PDFBox | `hybrid/ScannedPagePdf` |
-| Damaged files (raw bytes) | PDFBox | `processors/HybridReferenceTrailerTest` |
+| Damaged files (raw bytes) | bytes | `processors/DocumentProcessorMagicNumberTest` |
 | Hybrid backend responses | JSON | `hybrid/DoclingSchemaTransformerTest` |
 | Text on each page | helper | `testsupport/TestSamples.writeTextPdf` |
 
@@ -35,11 +35,11 @@ Paths are under `java/opendataloader-pdf-core/src/test/java/org/opendataloader/p
 - **Find the trigger.** If the case comes from an issue document, open it locally (`qpdf --qdf --object-streams=disable`), and remove pages and objects until the symptom stops. Make that structure again with neutral content. Do not redact the original: metadata, font subsets, alternative text, ActualText, and attachments can keep its content.
 - **Fonts.** Use the standard 14 fonts, or an OFL font with its license. PDFBox ships LiberationSans (SIL OFL) at `/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf`. Do not use a system font.
 - **Content.** Use generated text and images. If a script is the trigger (Korean, Chinese, right-to-left), use short neutral text in that script.
-- **Repeated text.** Text near the top or the bottom of the page becomes a header or a footer if it is the same on each page, or if only a number in it changes. The default output leaves out headers and footers (`--include-header-footer` adds them). A tagged PDF marks them as artifacts, without an `/MCID`. If the test needs body text, give each page different text.
+- **Repeated text.** Text near the top or the bottom of the page becomes a header or a footer if it is the same on each page, or if only a number in it changes. The default output leaves out headers and footers (`--include-header-footer` adds them). If the test needs body text, give each page different text.
 
 ## Rules for a review test
 
-- **Check the element that the expectation is about.** Text can become a header or a footer ("Repeated text"). Assert on the element's type in the JSON, or on an `/MCID` on its text in the tagged PDF. An `/MCID` somewhere on the page does not prove it.
+- **Check the element that the expectation is about.** Text can become a header or a footer ("Repeated text"). Assert on the element's type in the JSON. Text somewhere on the page does not prove it.
 - **Same bytes at each run.** PDFBox writes a trailer `/ID` from the time; set a fixed one before `save` if the bytes must match.
 - **A test can skip without a message** (`assumeTrue`). Check that the test is not in "Skipped".
 - **Build the jar without the test sources** (`-Dmaven.test.skip=true`) when an overlay test does not compile on `main` (new API). Then compile and run the tests in a second step.

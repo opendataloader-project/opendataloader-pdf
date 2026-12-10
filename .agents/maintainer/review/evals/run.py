@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Evals of the review tools of this folder: side_effects.sh, inspect_pdf.py, bench.py, and md_lists.py.
+"""Evals of the review tools of this folder: side_effects.sh, bench.py, and md_lists.py.
 Offline: synthetic files in temporary folders and a fake java. Nothing is pushed or posted.
 
 Usage: python3 -I -B evals/run.py [-k NAME]
@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -61,52 +60,6 @@ def x6_side_effects_top(tmp):
     assert "top.md" in " ".join(made) and "inner.md" in " ".join(made), (made, res.stdout, res.stderr)
     assert "(2 PDFs)" in res.stdout, res.stdout
     return "outputs: " + ", ".join(made)
-
-
-def pdf_bytes(objects):
-    """A small PDF from object bodies (object 1 is the catalog), with a correct xref table."""
-    out, offsets = bytearray(b"%PDF-1.7\n"), []
-    for i, body in enumerate(objects, 1):
-        offsets.append(len(out))
-        out += f"{i} 0 obj\n".encode() + body + b"\nendobj\n"
-    xref = len(out)
-    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode() + b"".join(f"{o:010d} 00000 n \n".encode() for o in offsets)
-    out += f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
-    return bytes(out)
-
-
-def x21_inspect_pdf(tmp):
-    """#836: inspect_pdf.py fails a PDF without a structure tree and a table that breaks Table > TR > TH/TD or has a cell without a child."""
-    if not shutil.which("qpdf"):
-        raise Skip("qpdf is not on PATH")
-    content = b"/TD <</MCID 0>> BDC EMC /TD <</MCID 1>> BDC EMC"
-
-    def tagged(table_kids, row_kids):
-        return pdf_bytes([
-            b"<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> >>",
-            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /StructParents 0 >>",
-            b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream",
-            b"<< /Type /StructTreeRoot /K [6 0 R] >>",
-            b"<< /Type /StructElem /S /Table /P 5 0 R /K [" + table_kids + b"] >>",
-            b"<< /Type /StructElem /S /TR /P 6 0 R /K [" + row_kids + b"] >>",
-            b"<< /Type /StructElem /S /TD /P 6 0 R /Pg 3 0 R /K 1 >>",
-            b"<< /Type /StructElem /S /TD /P 7 0 R /Pg 3 0 R /K 0 >>",
-            b"<< /Type /StructElem /S /TD /P 7 0 R >>"])
-    files = {"good": tagged(b"7 0 R", b"9 0 R"), "bad": tagged(b"7 0 R 8 0 R", b"9 0 R 10 0 R"),
-             "untagged": pdf_bytes([b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-                                    b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>"])}
-    got = {}
-    for name, data in files.items():
-        path = os.path.join(tmp, f"{name}.pdf")
-        with open(path, "wb") as f:
-            f.write(data)
-        res = wpy("inspect_pdf.py", "--json", path, check=False)
-        got[name] = (res.returncode, json.loads(res.stdout)[0] if res.stdout.startswith("[") else res.stdout[-300:])
-    assert got["good"][0] == 0 and got["good"][1]["table"] == [], got["good"]
-    assert got["bad"][0] == 1 and sorted(got["bad"][1]["table"]) == ["TD in Table, not in TR", "TD without a child"], got["bad"]
-    assert got["untagged"][0] == 1 and got["untagged"][1]["tagged"] is False, got["untagged"]
-    return "Table > TR > TD -> 0; TD in Table and a TD without a child -> 1; no structure tree -> 1"
 
 
 def x22_bench_commit(tmp):
@@ -175,7 +128,7 @@ def x26_corpus_refusal(tmp):
     return "a corpus folder inside the run copy -> refused (exit 2)"
 
 
-EVALS = [("X6-side-effects-top", x6_side_effects_top), ("X21-inspect-pdf", x21_inspect_pdf), ("X22-bench-commit", x22_bench_commit),
+EVALS = [("X6-side-effects-top", x6_side_effects_top), ("X22-bench-commit", x22_bench_commit),
          ("X24-md-lists-quote", x24_md_lists_quote), ("X25-side-effects-names", x25_side_effects_names),
          ("X26-corpus-refusal", x26_corpus_refusal)]
 

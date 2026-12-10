@@ -19,7 +19,7 @@ These safety items are specific to this repository. Read each one against each c
 
 ## Regression inputs of this repository
 
-- Each output format that the changed code reaches: JSON, Markdown (as a CommonMark renderer shows it), HTML, text, and tagged PDF.
+- Each output format that the changed code reaches: JSON, Markdown (as a CommonMark renderer shows it), HTML, text, and the annotated PDF.
 - The other modes that reach the code: `--use-struct-tree`, `--hybrid`, other `--table-method` values.
 - Documents without the problem: their output must stay the same, or stay valid.
 
