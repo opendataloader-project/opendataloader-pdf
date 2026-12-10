@@ -65,9 +65,7 @@ import org.opendataloader.pdf.exceptions.TempDirectoryNotWritableException;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.NoSuchFileException;
@@ -981,17 +979,14 @@ public class DocumentProcessor {
             throw new InvalidPdfFileException(
                 "'" + displayName(pdfName) + "' is a directory, not a PDF file.");
         }
-        byte[] head;
-        try (InputStream in = Files.newInputStream(path)) {
-            head = in.readNBytes(1024);
+        try {
+            if (!FileUtils.hasPdfHeader(path)) {
+                throw new InvalidPdfFileException(
+                    "'" + displayName(pdfName) + "' is not a valid PDF file (missing %PDF- header).");
+            }
         } catch (NoSuchFileException cause) {
             throw new InvalidPdfFileException(
                 "'" + displayName(pdfName) + "' was not found.", cause);
-        }
-        byte[] marker = "%PDF-".getBytes(StandardCharsets.US_ASCII);
-        if (indexOfBytes(head, marker) < 0) {
-            throw new InvalidPdfFileException(
-                "'" + displayName(pdfName) + "' is not a valid PDF file (missing %PDF- header).");
         }
     }
 
@@ -1055,23 +1050,6 @@ public class DocumentProcessor {
     private static String displayName(String pdfName) {
         Path fileName = Path.of(pdfName).getFileName();
         return fileName != null ? fileName.toString() : pdfName;
-    }
-
-    private static int indexOfBytes(byte[] haystack, byte[] needle) {
-        if (needle.length == 0 || haystack.length < needle.length) {
-            return -1;
-        }
-        int last = haystack.length - needle.length;
-        outer:
-        for (int i = 0; i <= last; i++) {
-            for (int j = 0; j < needle.length; j++) {
-                if (haystack[i + j] != needle[j]) {
-                    continue outer;
-                }
-            }
-            return i;
-        }
-        return -1;
     }
 
     private static void updateStaticContainers(Config config) {

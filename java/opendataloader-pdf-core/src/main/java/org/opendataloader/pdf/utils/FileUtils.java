@@ -15,15 +15,35 @@
  */
 package org.opendataloader.pdf.utils;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Locale;
 
 /**
- * File-name utility helpers shared across the PDF processing pipeline.
+ * File utilities shared across the PDF processing pipeline.
  */
 public class FileUtils {
 
+    private static final int PDF_HEADER_SCAN_BYTES = 1024;
+
     private FileUtils() {
         // utility class — no instances
+    }
+
+    /**
+     * Checks for the PDF header near the start of a file without parsing its contents.
+     * A leading BOM or whitespace is allowed, as in the conversion input check.
+     *
+     * @throws IOException if the file cannot be read
+     */
+    public static boolean hasPdfHeader(Path path) throws IOException {
+        try (InputStream in = Files.newInputStream(path)) {
+            byte[] header = in.readNBytes(PDF_HEADER_SCAN_BYTES);
+            return new String(header, StandardCharsets.ISO_8859_1).contains("%PDF-");
+        }
     }
 
     /**
