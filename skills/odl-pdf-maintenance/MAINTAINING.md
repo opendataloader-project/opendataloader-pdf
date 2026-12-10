@@ -100,7 +100,9 @@ When cutting an ODL release, re-verify the skill's principles against current be
   font/parse failure aborts *before* any page-level mode or OCR decision, so switching mode or
   enabling OCR cannot bypass it. Re-check if the engine changes.
 - **batch failure semantics** — ordinary per-file failures are recorded and the run continues (exit
-  1 aggregate); a JVM/OOM crash aborts the whole call.
+  1 aggregate); a JVM/OOM crash aborts the whole call. A file-writing batch with duplicate output
+  basenames (case-insensitive) is rejected before conversion (exit 2). Verify collisions across
+  nested folders, that stdout is unaffected, and that a later run can still replace existing output.
 - **Java prerequisite** — the skill must not install a JDK, name a vendor, or hand over a
   package-manager command; re-check the required Java floor against the installed package's own
   declaration.
