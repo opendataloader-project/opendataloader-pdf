@@ -79,6 +79,7 @@ opendataloader_pdf.convert(
 | OCR for scanned PDFs | Yes | Free (Hybrid) |
 | Formula extraction (LaTeX) | Yes | Free (Hybrid) |
 | Tagged PDF structure extraction | Yes | Free |
+| Auto-tagging (untagged PDF → Tagged PDF) | Yes, in [OpenDataLoader PDF Accessure](https://github.com/opendataloader-project/opendataloader-pdf-accessure) | Free |
 | AI safety (prompt injection filtering) | Yes | Free |
 | Header/footer/watermark filtering | Yes | Free |
 | **Limitations** | | |
@@ -398,7 +399,7 @@ Enterprise-grade AI document analysis via [Hancom Data Loader](https://sdk.hanco
 
 Combine formats: `format="json,markdown"`
 
-The tagged PDF output (`--format tagged-pdf`) moved to [OpenDataLoader Accessure](https://github.com/opendataloader-project/opendataloader-pdf-accessure).
+The tagged PDF output (`--format tagged-pdf`) moved to [OpenDataLoader PDF Accessure](https://github.com/opendataloader-project/opendataloader-pdf-accessure).
 
 ### JSON Output Example
 
@@ -451,6 +452,8 @@ opendataloader_pdf.convert(
 ```
 
 Most PDF parsers ignore structure tags entirely. [Learn more](https://opendataloader.org/docs/tagged-pdf)
+
+> **Need to make untagged PDFs accessible?** [OpenDataLoader PDF Accessure](https://github.com/opendataloader-project/opendataloader-pdf-accessure), built on OpenDataLoader PDF, auto-tags them into Tagged PDFs under Apache 2.0.
 
 ### AI Safety: Prompt Injection Protection
 
@@ -675,6 +678,7 @@ MPL 2.0 requires file-level copyleft, which often triggers legal review before e
 - [Hybrid Mode Guide](https://opendataloader.org/docs/hybrid-mode)
 - [Tagged PDF Support](https://opendataloader.org/docs/tagged-pdf)
 - [AI Safety Features](https://opendataloader.org/docs/ai-safety)
+- [OpenDataLoader PDF Accessure](https://github.com/opendataloader-project/opendataloader-pdf-accessure): auto-tag untagged PDFs into Tagged PDFs
 
 ## Contributing
 
