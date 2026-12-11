@@ -398,7 +398,7 @@ Enterprise-grade AI document analysis via [Hancom Data Loader](https://sdk.hanco
 
 Combine formats: `format="json,markdown"`
 
-The tagged PDF output (`--format tagged-pdf`) moved to [OpenDataLoader Accessure](https://github.com/opendataloader-project/opendataloader-pdf-accessure).
+The tagged PDF output (`--format tagged-pdf`) moved to [OpenDataLoader PDF Accessure](https://github.com/opendataloader-project/opendataloader-pdf-accessure).
 
 ### JSON Output Example
 
@@ -675,6 +675,7 @@ MPL 2.0 requires file-level copyleft, which often triggers legal review before e
 - [Hybrid Mode Guide](https://opendataloader.org/docs/hybrid-mode)
 - [Tagged PDF Support](https://opendataloader.org/docs/tagged-pdf)
 - [AI Safety Features](https://opendataloader.org/docs/ai-safety)
+- [OpenDataLoader PDF Accessure](https://github.com/opendataloader-project/opendataloader-pdf-accessure): auto-tag untagged PDFs into Tagged PDFs
 
 ## Contributing
 
