@@ -84,6 +84,39 @@ class TestConvertPdfOptions:
             assert kwargs["quiet"] is True
 
 
+class TestConvertPdfImages:
+    """Images must not point into the temporary output directory."""
+
+    def _convert_kwargs(self, input_pdf, tmp_path, **options):
+        (tmp_path / "lorem.md").write_text("mocked")
+        with patch("opendataloader_pdf_mcp.server.opendataloader_pdf.convert") as mock_convert, \
+             patch("opendataloader_pdf_mcp.server.tempfile.TemporaryDirectory") as mock_tmpdir:
+            mock_tmpdir.return_value.__enter__ = lambda self: str(tmp_path)
+            mock_tmpdir.return_value.__exit__ = lambda *args: None
+            convert_pdf(input_path=str(input_pdf), **options)
+            return mock_convert.call_args[1]
+
+    def test_images_are_off_by_default(self, input_pdf, tmp_path):
+        assert self._convert_kwargs(input_pdf, tmp_path)["image_output"] == "off"
+
+    def test_image_dir_keeps_external_images(self, input_pdf, tmp_path):
+        kwargs = self._convert_kwargs(input_pdf, tmp_path, image_dir=str(tmp_path / "images"))
+        assert "image_output" not in kwargs
+        assert kwargs["image_dir"] == str(tmp_path / "images")
+
+    def test_embedded_images_are_passed_through(self, input_pdf, tmp_path):
+        kwargs = self._convert_kwargs(input_pdf, tmp_path, image_output="embedded")
+        assert kwargs["image_output"] == "embedded"
+
+    def test_external_images_need_image_dir(self, input_pdf):
+        with pytest.raises(ValueError, match="image_dir"):
+            convert_pdf(input_path=str(input_pdf), image_output="external")
+
+    def test_markdown_has_no_links_to_removed_images(self, input_pdf_academic):
+        result = convert_pdf(input_path=str(input_pdf_academic), format="markdown")
+        assert "_images/" not in result
+
+
 class TestMcpToolRegistration:
     """Tests for MCP server tool registration."""
 
