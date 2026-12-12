@@ -26,6 +26,7 @@ import org.opendataloader.pdf.utils.ContentSanitizer;
 import org.opendataloader.pdf.utils.FileUtils;
 import org.opendataloader.pdf.utils.GeneratorUtils;
 import org.opendataloader.pdf.utils.ImagesUtils;
+import org.opendataloader.pdf.utils.Ligatures;
 import org.opendataloader.pdf.utils.OutputType;
 import org.opendataloader.pdf.utils.TextLinks;
 import org.verapdf.wcag.algorithms.entities.*;
@@ -896,7 +897,7 @@ public class MarkdownGenerator implements Closeable {
         if (value == null) {
             return "";
         }
-        String escaped = value
+        String escaped = Ligatures.expand(value)
             .replace("\u0000", "")
             .replace("&", "&amp;")
             .replace("<", "&lt;")
