@@ -25,6 +25,7 @@ import org.opendataloader.pdf.markdown.MarkdownSyntax;
 import org.opendataloader.pdf.utils.Base64ImageUtils;
 import org.opendataloader.pdf.utils.FileUtils;
 import org.opendataloader.pdf.utils.GeneratorUtils;
+import org.opendataloader.pdf.utils.Ligatures;
 import org.opendataloader.pdf.utils.ImagesUtils;
 import org.opendataloader.pdf.utils.OutputType;
 import org.opendataloader.pdf.utils.TextLinks;
@@ -545,7 +546,7 @@ public class HtmlGenerator implements Closeable {
         if (value == null) {
             return "";
         }
-        return value
+        return Ligatures.expand(value)
             .replace("\u0000", "")
             .replace("&", "&amp;")
             .replace("<", "&lt;")
