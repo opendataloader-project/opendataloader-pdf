@@ -18,6 +18,7 @@ package org.opendataloader.pdf.utils;
 import org.junit.jupiter.api.Test;
 import org.verapdf.wcag.algorithms.entities.SemanticParagraph;
 import org.verapdf.wcag.algorithms.entities.SemanticTextNode;
+import org.verapdf.wcag.algorithms.entities.content.TextBlock;
 import org.verapdf.wcag.algorithms.entities.content.TextColumn;
 
 import java.util.Collections;
@@ -40,5 +41,12 @@ public class GeneratorUtilsTest {
         SemanticTextNode nodeWithEmptyColumn = new SemanticParagraph();
         nodeWithEmptyColumn.getColumns().add(new TextColumn());
         assertEquals("", GeneratorUtils.getTextFromTextNode(nodeWithEmptyColumn, OutputType.MD));
+
+        SemanticTextNode nodeWithMultipleEmptyBlocks = new SemanticParagraph();
+        TextColumn columnWithEmptyBlocks = new TextColumn();
+        columnWithEmptyBlocks.getBlocks().add(new TextBlock());
+        columnWithEmptyBlocks.getBlocks().add(new TextBlock());
+        nodeWithMultipleEmptyBlocks.getColumns().add(columnWithEmptyBlocks);
+        assertEquals("", GeneratorUtils.getTextFromTextNode(nodeWithMultipleEmptyBlocks, OutputType.MD));
     }
 }

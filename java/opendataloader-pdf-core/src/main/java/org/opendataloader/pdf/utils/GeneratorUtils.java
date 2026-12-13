@@ -40,16 +40,18 @@ public class GeneratorUtils {
     public static String getTextFromTextNode(SemanticTextNode textNode, BiConsumer<TextLine, StringBuilder> lineWriter) {
         StringBuilder stringBuilder = new StringBuilder();
         for (TextColumn column : textNode.getColumns()) {
-            List<TextBlock> blocks = column.getBlocks();
-            if (blocks.isEmpty()) {
-                continue;
+            boolean hasText = false;
+            for (TextBlock block : column.getBlocks()) {
+                List<TextLine> lines = block.getLines();
+                if (lines.isEmpty()) {
+                    continue;
+                }
+                if (hasText) {
+                    TextChunkUtils.formatLineEnd(stringBuilder);
+                }
+                stringBuilder.append(getTextFromLines(lines, lineWriter));
+                hasText = true;
             }
-            for (int i = 0; i < blocks.size() - 1; i++) {
-                TextBlock block = blocks.get(i);
-                stringBuilder.append(getTextFromLines(block.getLines(), lineWriter));
-                TextChunkUtils.formatLineEnd(stringBuilder);
-            }
-            stringBuilder.append(getTextFromLines(blocks.get(blocks.size() - 1).getLines(), lineWriter));
         }
         return stringBuilder.toString();
     }
