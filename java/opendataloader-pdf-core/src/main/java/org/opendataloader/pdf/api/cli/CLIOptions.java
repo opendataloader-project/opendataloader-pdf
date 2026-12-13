@@ -783,14 +783,17 @@ public class CLIOptions {
         }
         if (commandLine.hasOption(HYBRID_TIMEOUT_LONG_OPTION)) {
             String timeoutValue = commandLine.getOptionValue(HYBRID_TIMEOUT_LONG_OPTION);
-            if (timeoutValue != null && !timeoutValue.trim().isEmpty()) {
-                try {
-                    int timeout = Integer.parseInt(timeoutValue.trim());
-                    config.getHybridConfig().setTimeoutMs(timeout);
-                } catch (NumberFormatException e) {
-                    throw new IllegalArgumentException(
-                            String.format("Invalid timeout value '%s'. Must be a non-negative integer.", timeoutValue));
-                }
+            String trimmed = timeoutValue == null ? null : timeoutValue.trim();
+            if (trimmed == null || trimmed.isEmpty()) {
+                throw new IllegalArgumentException(
+                        "Option --hybrid-timeout requires a non-negative integer.");
+            }
+            try {
+                int timeout = Integer.parseInt(trimmed);
+                config.getHybridConfig().setTimeoutMs(timeout);
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException(
+                        String.format("Invalid timeout value '%s'. Must be a non-negative integer.", timeoutValue));
             }
         }
         if (commandLine.hasOption(HYBRID_AVAILABILITY_TIMEOUT_LONG_OPTION)) {
