@@ -41,6 +41,9 @@ public class GeneratorUtils {
         StringBuilder stringBuilder = new StringBuilder();
         for (TextColumn column : textNode.getColumns()) {
             List<TextBlock> blocks = column.getBlocks();
+            if (blocks.isEmpty()) {
+                continue;
+            }
             for (int i = 0; i < blocks.size() - 1; i++) {
                 TextBlock block = blocks.get(i);
                 stringBuilder.append(getTextFromLines(block.getLines(), lineWriter));
@@ -61,6 +64,9 @@ public class GeneratorUtils {
      * Gets the text of the lines, with each line written by {@code lineWriter}.
      */
     public static String getTextFromLines(List<TextLine> textLines, BiConsumer<TextLine, StringBuilder> lineWriter) {
+        if (textLines.isEmpty()) {
+            return "";
+        }
         StringBuilder stringBuilder = new StringBuilder();
         for (int i = 0; i < textLines.size() - 1; i++) {
             lineWriter.accept(textLines.get(i), stringBuilder);
