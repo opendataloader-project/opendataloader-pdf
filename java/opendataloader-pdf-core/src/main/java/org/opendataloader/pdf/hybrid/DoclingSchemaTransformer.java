@@ -328,7 +328,10 @@ public class DoclingSchemaTransformer implements HybridSchemaTransformer {
             return text;
         }
         marker = marker.trim();
-        if (text.trim().startsWith(marker)) {
+        String trimmed = text.trim();
+        if (trimmed.equals(marker)
+                || (trimmed.startsWith(marker)
+                    && Character.isWhitespace(trimmed.charAt(marker.length())))) {
             return text;
         }
         return marker + " " + text;

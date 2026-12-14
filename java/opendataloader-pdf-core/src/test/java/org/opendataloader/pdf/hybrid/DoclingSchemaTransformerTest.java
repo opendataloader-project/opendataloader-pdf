@@ -1157,6 +1157,23 @@ public class DoclingSchemaTransformerTest {
     }
 
     @Test
+    void testListItemDecimalTextIsNotMarker() {
+        ObjectNode json = objectMapper.createObjectNode();
+        ArrayNode texts = json.putArray("texts");
+
+        ObjectNode node = texts.addObject();
+        node.put("label", "list_item");
+        node.put("text", "1.5 liters");
+        node.put("marker", "1.");
+        node.put("enumerated", true);
+        addProvenance(node, 1, 100, 700, 300, 730);
+
+        List<List<IObject>> result = transform(json);
+
+        Assertions.assertEquals("1. 1.5 liters", ((SemanticParagraph) result.get(0).get(0)).getValue());
+    }
+
+    @Test
     void testListItemWithoutMarkerUnchanged() {
         ObjectNode json = objectMapper.createObjectNode();
         ArrayNode texts = json.putArray("texts");
