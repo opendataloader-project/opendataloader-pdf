@@ -286,6 +286,7 @@ public class DoclingSchemaTransformer implements HybridSchemaTransformer {
         if (text == null || text.isEmpty()) {
             text = getTextValue(textNode, "orig");
         }
+        text = restoreListItemMarker(label, textNode, text);
 
         // Create appropriate IObject based on label
         IObject object;
@@ -304,6 +305,33 @@ public class DoclingSchemaTransformer implements HybridSchemaTransformer {
         } else {
             result.get(pageIndex).add(object);
         }
+    }
+
+    /**
+     * Restores the enumerator Docling split out of a list item's text.
+     *
+     * <p>Docling moves a recognised marker ("1.", "a)") from {@code text} into
+     * {@code marker}; reading {@code text} alone drops it (#987). Only enumerated
+     * markers are prefixed back: bullet markers are left to the downstream list
+     * handling so they are not duplicated.
+     */
+    private String restoreListItemMarker(String label, JsonNode textNode, String text) {
+        if (!LABEL_LIST_ITEM.equals(label) || text == null) {
+            return text;
+        }
+        JsonNode enumerated = textNode.get("enumerated");
+        if (enumerated == null || !enumerated.asBoolean(false)) {
+            return text;
+        }
+        String marker = getTextValue(textNode, "marker");
+        if (marker == null || marker.trim().isEmpty()) {
+            return text;
+        }
+        marker = marker.trim();
+        if (text.trim().startsWith(marker)) {
+            return text;
+        }
+        return marker + " " + text;
     }
 
     /**

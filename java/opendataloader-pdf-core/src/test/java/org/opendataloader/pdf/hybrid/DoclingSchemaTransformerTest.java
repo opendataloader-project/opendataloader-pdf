@@ -1089,6 +1089,114 @@ public class DoclingSchemaTransformerTest {
         Assertions.assertEquals(2, ((SemanticHeading) result.get(0).get(2)).getHeadingLevel());
     }
 
+    @Test
+    void testEnumeratedListItemKeepsMarker() {
+        ObjectNode json = objectMapper.createObjectNode();
+        ArrayNode texts = json.putArray("texts");
+
+        ObjectNode first = texts.addObject();
+        first.put("label", "list_item");
+        first.put("text", "First item");
+        first.put("marker", "1.");
+        first.put("enumerated", true);
+        addProvenance(first, 1, 100, 700, 300, 730);
+
+        ObjectNode second = texts.addObject();
+        second.put("label", "list_item");
+        second.put("text", "Second item");
+        second.put("marker", "a)");
+        second.put("enumerated", true);
+        addProvenance(second, 1, 100, 660, 300, 690);
+
+        List<List<IObject>> result = transform(json);
+
+        Assertions.assertEquals("1. First item", ((SemanticParagraph) result.get(0).get(0)).getValue());
+        Assertions.assertEquals("a) Second item", ((SemanticParagraph) result.get(0).get(1)).getValue());
+    }
+
+    @Test
+    void testBulletListItemMarkerNotDuplicated() {
+        ObjectNode json = objectMapper.createObjectNode();
+        ArrayNode texts = json.putArray("texts");
+
+        ObjectNode dash = texts.addObject();
+        dash.put("label", "list_item");
+        dash.put("text", "Dash item");
+        dash.put("marker", "-");
+        dash.put("enumerated", false);
+        addProvenance(dash, 1, 100, 700, 300, 730);
+
+        ObjectNode dot = texts.addObject();
+        dot.put("label", "list_item");
+        dot.put("text", "Dot item");
+        dot.put("marker", "•");
+        dot.put("enumerated", false);
+        addProvenance(dot, 1, 100, 660, 300, 690);
+
+        List<List<IObject>> result = transform(json);
+
+        Assertions.assertEquals("Dash item", ((SemanticParagraph) result.get(0).get(0)).getValue());
+        Assertions.assertEquals("Dot item", ((SemanticParagraph) result.get(0).get(1)).getValue());
+    }
+
+    @Test
+    void testListItemTextAlreadyHasMarker() {
+        ObjectNode json = objectMapper.createObjectNode();
+        ArrayNode texts = json.putArray("texts");
+
+        ObjectNode node = texts.addObject();
+        node.put("label", "list_item");
+        node.put("text", "1. First item");
+        node.put("marker", "1.");
+        node.put("enumerated", true);
+        addProvenance(node, 1, 100, 700, 300, 730);
+
+        List<List<IObject>> result = transform(json);
+
+        Assertions.assertEquals("1. First item", ((SemanticParagraph) result.get(0).get(0)).getValue());
+    }
+
+    @Test
+    void testListItemWithoutMarkerUnchanged() {
+        ObjectNode json = objectMapper.createObjectNode();
+        ArrayNode texts = json.putArray("texts");
+
+        ObjectNode missing = texts.addObject();
+        missing.put("label", "list_item");
+        missing.put("text", "No marker");
+        missing.put("enumerated", true);
+        addProvenance(missing, 1, 100, 700, 300, 730);
+
+        ObjectNode empty = texts.addObject();
+        empty.put("label", "list_item");
+        empty.put("text", "Empty marker");
+        empty.put("marker", "");
+        empty.put("enumerated", true);
+        addProvenance(empty, 1, 100, 660, 300, 690);
+
+        List<List<IObject>> result = transform(json);
+
+        Assertions.assertEquals("No marker", ((SemanticParagraph) result.get(0).get(0)).getValue());
+        Assertions.assertEquals("Empty marker", ((SemanticParagraph) result.get(0).get(1)).getValue());
+    }
+
+    @Test
+    void testNonListItemMarkerIgnored() {
+        ObjectNode json = objectMapper.createObjectNode();
+        ArrayNode texts = json.putArray("texts");
+
+        ObjectNode node = texts.addObject();
+        node.put("label", "text");
+        node.put("text", "Plain paragraph");
+        node.put("marker", "1.");
+        node.put("enumerated", true);
+        addProvenance(node, 1, 100, 700, 300, 730);
+
+        List<List<IObject>> result = transform(json);
+
+        Assertions.assertEquals("Plain paragraph", ((SemanticParagraph) result.get(0).get(0)).getValue());
+    }
+
     private List<List<IObject>> transform(ObjectNode json) {
         HybridResponse response = new HybridResponse("", json, null);
         Map<Integer, Double> pageHeights = new HashMap<>();
