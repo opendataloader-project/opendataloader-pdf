@@ -1227,6 +1227,24 @@ public class DoclingSchemaTransformerTest {
     }
 
     @Test
+    void testListItemOrigFallbackWithTwoMarkers() {
+        ObjectNode json = objectMapper.createObjectNode();
+        ArrayNode texts = json.putArray("texts");
+
+        ObjectNode node = texts.addObject();
+        node.put("label", "list_item");
+        node.put("text", "");
+        node.put("orig", "1. 1. First");
+        node.put("marker", "1.");
+        node.put("enumerated", true);
+        addProvenance(node, 1, 100, 700, 300, 730);
+
+        List<List<IObject>> result = transform(json);
+
+        Assertions.assertEquals("1. 1. First", ((SemanticParagraph) result.get(0).get(0)).getValue());
+    }
+
+    @Test
     void testListItemWithoutMarkerUnchanged() {
         ObjectNode json = objectMapper.createObjectNode();
         ArrayNode texts = json.putArray("texts");

@@ -283,10 +283,11 @@ public class DoclingSchemaTransformer implements HybridSchemaTransformer {
 
         // Get text content
         String text = getTextValue(textNode, "text");
-        if (text == null || text.isEmpty()) {
+        boolean fromOrig = text == null || text.isEmpty();
+        if (fromOrig) {
             text = getTextValue(textNode, "orig");
         }
-        text = restoreListItemMarker(label, textNode, text);
+        text = restoreListItemMarker(label, textNode, text, fromOrig);
 
         // Create appropriate IObject based on label
         IObject object;
@@ -315,7 +316,7 @@ public class DoclingSchemaTransformer implements HybridSchemaTransformer {
      * markers are prefixed back: bullet markers are left to the downstream list
      * handling so they are not duplicated.
      */
-    private String restoreListItemMarker(String label, JsonNode textNode, String text) {
+    private String restoreListItemMarker(String label, JsonNode textNode, String text, boolean fromOrig) {
         if (!LABEL_LIST_ITEM.equals(label) || text == null) {
             return text;
         }
@@ -329,7 +330,8 @@ public class DoclingSchemaTransformer implements HybridSchemaTransformer {
         }
         marker = marker.trim();
         String trimmed = trimSpaceChars(text);
-        if (startsWithMarker(trimmed, marker) && !origStartsWithTwoMarkers(textNode, marker)) {
+        if (startsWithMarker(trimmed, marker)
+                && (fromOrig || !origStartsWithTwoMarkers(textNode, marker))) {
             return text;
         }
         return marker + " " + text;
