@@ -329,13 +329,35 @@ public class DoclingSchemaTransformer implements HybridSchemaTransformer {
         }
         marker = marker.trim();
         String trimmed = text.trim();
-        if (trimmed.equals(marker)
-                || (trimmed.startsWith(marker)
-                    && (Character.isWhitespace(trimmed.charAt(marker.length()))
-                        || Character.isSpaceChar(trimmed.charAt(marker.length()))))) {
+        if (startsWithMarker(trimmed, marker) && !origStartsWithTwoMarkers(textNode, marker)) {
             return text;
         }
         return marker + " " + text;
+    }
+
+    private boolean startsWithMarker(String text, String marker) {
+        if (text.equals(marker)) {
+            return true;
+        }
+        if (!text.startsWith(marker)) {
+            return false;
+        }
+        char boundary = text.charAt(marker.length());
+        return Character.isWhitespace(boundary) || Character.isSpaceChar(boundary);
+    }
+
+    private boolean origStartsWithTwoMarkers(JsonNode textNode, String marker) {
+        String orig = getTextValue(textNode, "orig");
+        if (orig == null || !startsWithMarker(orig.trim(), marker)) {
+            return false;
+        }
+        String rest = orig.trim().substring(marker.length());
+        int i = 0;
+        while (i < rest.length()
+                && (Character.isWhitespace(rest.charAt(i)) || Character.isSpaceChar(rest.charAt(i)))) {
+            i++;
+        }
+        return startsWithMarker(rest.substring(i), marker);
     }
 
     /**

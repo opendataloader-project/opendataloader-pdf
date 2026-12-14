@@ -1191,6 +1191,24 @@ public class DoclingSchemaTransformerTest {
     }
 
     @Test
+    void testListItemMarkerInTextAndOrig() {
+        ObjectNode json = objectMapper.createObjectNode();
+        ArrayNode texts = json.putArray("texts");
+
+        ObjectNode node = texts.addObject();
+        node.put("label", "list_item");
+        node.put("text", "1.\u00A0First");
+        node.put("orig", "1. 1.\u00A0First");
+        node.put("marker", "1.");
+        node.put("enumerated", true);
+        addProvenance(node, 1, 100, 700, 300, 730);
+
+        List<List<IObject>> result = transform(json);
+
+        Assertions.assertEquals("1. 1.\u00A0First", ((SemanticParagraph) result.get(0).get(0)).getValue());
+    }
+
+    @Test
     void testListItemWithoutMarkerUnchanged() {
         ObjectNode json = objectMapper.createObjectNode();
         ArrayNode texts = json.putArray("texts");
