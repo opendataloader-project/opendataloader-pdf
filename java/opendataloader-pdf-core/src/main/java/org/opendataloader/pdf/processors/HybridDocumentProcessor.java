@@ -16,6 +16,7 @@
 package org.opendataloader.pdf.processors;
 
 import org.opendataloader.pdf.api.Config;
+import org.opendataloader.pdf.containers.StaticLayoutContainers;
 import org.opendataloader.pdf.entities.EnrichedImageChunk;
 import org.opendataloader.pdf.entities.SemanticFormula;
 import org.opendataloader.pdf.entities.SemanticPicture;
@@ -349,6 +350,7 @@ public class HybridDocumentProcessor {
             if (config.getHybridConfig().isFallbackToJava()) {
                 LOGGER.log(Level.INFO, "Falling back to Java processing for backend pages");
                 backendResults = processJavaPath(filteredContents, backendPages, config, totalPages);
+                backendPages = Collections.emptySet();
             } else {
                 throw new IOException("Backend processing failed and fallback is disabled", e);
             }
@@ -371,6 +373,28 @@ public class HybridDocumentProcessor {
                     new Object[]{backendFailedPages.size(), failedPages1Indexed});
                 failFastIfBackendFailedWithoutFallback(backendFailedPages, config.getHybridConfig());
             }
+        }
+
+        // In auto mode a detected grid routes the page to the backend. If it
+        // found no table, try the ruled-table parser before accepting flat rows.
+        Set<Integer> missedTables = new HashSet<>();
+        for (int page : backendPages) {
+            TriageProcessor.TriageSignals signals = triageResults.get(page).getSignals();
+            List<IObject> result = backendResults.get(page);
+            if (signals.hasTableBorder() && signals.getTextChunkCount() > 0
+                    && !signals.isLikelyScannedPage() && StaticLayoutContainers.getReplacementCharRatio(page) < 0.3
+                    && !backendFailedPages.contains(page) && result != null
+                    && result.stream().noneMatch(TableBorder.class::isInstance)) {
+                missedTables.add(page);
+            }
+        }
+        if (!missedTables.isEmpty()) {
+            Map<Integer, List<IObject>> recovered = processJavaPath(filteredContents, missedTables, config, totalPages);
+            recovered.forEach((page, objects) -> {
+                if (objects.stream().anyMatch(TableBorder.class::isInstance)) {
+                    javaResults.put(page, objects);
+                }
+            });
         }
 
         // Phase 5: Merge results
