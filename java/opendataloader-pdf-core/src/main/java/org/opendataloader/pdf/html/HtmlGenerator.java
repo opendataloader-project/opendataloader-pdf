@@ -28,6 +28,12 @@ import org.opendataloader.pdf.utils.GeneratorUtils;
 import org.opendataloader.pdf.utils.ImagesUtils;
 import org.opendataloader.pdf.utils.OutputType;
 import org.opendataloader.pdf.utils.TextLinks;
+import org.verapdf.as.ASAtom;
+import org.verapdf.cos.COSDictionary;
+import org.verapdf.cos.COSObjType;
+import org.verapdf.cos.COSObject;
+import org.verapdf.gf.model.impl.cos.GFCosInfo;
+import org.verapdf.tools.StaticResources;
 import org.verapdf.wcag.algorithms.entities.*;
 import org.verapdf.wcag.algorithms.entities.content.*;
 import org.verapdf.wcag.algorithms.entities.lists.ListItem;
@@ -44,11 +50,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.HashSet;
+import java.util.IllformedLocaleException;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 /**
  * Generates HTML output from PDF document content.
@@ -96,6 +105,14 @@ public class HtmlGenerator implements Closeable {
     private static final String LINK_START_TAG = "<a href=\"%s\">";
     /** Closing tag of a link */
     private static final String LINK_CLOSE_TAG = "</a>";
+    /** The language tag of a document whose language is not known (BCP 47, "undetermined"). */
+    private static final String UNDETERMINED_LANGUAGE = "und";
+    /**
+     * A language tag that starts with a language subtag of two or three letters (ISO 639). The syntax of
+     * BCP 47 also allows language subtags of four to eight letters, but none are registered, so a value
+     * such as {@code English} is a name, not a language tag.
+     */
+    private static final Pattern LANGUAGE_TAG_START = Pattern.compile("[A-Za-z]{2,3}(-.*)?");
     /** Attributes of {@link HtmlSyntax#HTML_UNORDERED_LIST_TAG}: the list writes no bullets of its own. */
     private static final String LIST_ATTRIBUTES = HtmlSyntax.HTML_UNORDERED_LIST_TAG.substring(
         "<ul".length(), HtmlSyntax.HTML_UNORDERED_LIST_TAG.length() - 1);
@@ -128,8 +145,9 @@ public class HtmlGenerator implements Closeable {
     public void writeToHtml(List<List<IObject>> contents) {
         try {
             htmlWriter.write("<!DOCTYPE html>\n");
-            htmlWriter.write("<html lang=\"und\">\n<head>\n<meta charset=\"utf-8\">\n");
-            htmlWriter.write("<title>" + escapeHtmlText(pdfFileName) + "</title>\n");
+            htmlWriter.write("<html lang=\"" + escapeHtmlAttribute(getDocumentLanguage())
+                + "\">\n<head>\n<meta charset=\"utf-8\">\n");
+            htmlWriter.write("<title>" + escapeHtmlText(getDocumentTitle()) + "</title>\n");
             writeHeadContent();
             htmlWriter.write("</head>\n<body>\n");
 
@@ -148,6 +166,59 @@ public class HtmlGenerator implements Closeable {
         } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Unable to create html output: " + e.getMessage());
         }
+    }
+
+    /**
+     * Returns the language of the document, for the {@code lang} attribute of the {@code html} element.
+     * This is the {@code /Lang} of the document catalog. If the document has no {@code /Lang}, or the value
+     * is not a well-formed language tag (BCP 47) that starts with a language subtag of two or three letters,
+     * the language is {@code und} (undetermined).
+     *
+     * @return the language tag, never {@code null}
+     */
+    protected String getDocumentLanguage() {
+        try {
+            String language = StaticResources.getDocument().getCatalog().getStringKey(ASAtom.LANG);
+            if (language != null && !language.isBlank()) {
+                language = language.strip();
+                new Locale.Builder().setLanguageTag(language);
+                if (LANGUAGE_TAG_START.matcher(language).matches()) {
+                    return language;
+                }
+            }
+        } catch (IllformedLocaleException e) {
+            LOGGER.log(Level.FINE, "The language of the document is not a well-formed language tag");
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.FINE, "Unable to read the language of the document: " + e.getMessage());
+        }
+        return UNDETERMINED_LANGUAGE;
+    }
+
+    /**
+     * Returns the title of the document, for the {@code title} element. This is the title of the Info
+     * dictionary, then the title of the XMP metadata, in the order of the JSON output. A blank title is no
+     * title, and the title has no leading or trailing white space. If the document has no title, the title
+     * is the name of the input file.
+     *
+     * @return the title, not escaped, never {@code null}
+     */
+    protected String getDocumentTitle() {
+        try {
+            COSObject object = StaticResources.getDocument().getDocument().getTrailer().getKey(ASAtom.INFO);
+            GFCosInfo info = new GFCosInfo((COSDictionary)
+                (object != null && object.getType() == COSObjType.COS_DICT
+                    ? object.getDirectBase() : COSDictionary.construct().get()));
+            String title = info.getTitle();
+            if (title == null || title.isBlank()) {
+                title = info.getXMPTitle();
+            }
+            if (title != null && !title.isBlank()) {
+                return title.strip();
+            }
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.FINE, "Unable to read the title of the document: " + e.getMessage());
+        }
+        return pdfFileName;
     }
 
     /**
