@@ -28,7 +28,6 @@ import org.opendataloader.pdf.processors.DocumentProcessor;
 import org.opendataloader.pdf.processors.ExtractionResult;
 import org.opendataloader.pdf.testsupport.TestSamples;
 import org.opendataloader.pdf.utils.SanitizationRule;
-import org.opendataloader.pdf.utils.SanitizationRuleException;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -38,11 +37,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -241,9 +237,9 @@ class Issue990HtmlLanguageAndTitleTest {
         assertTrue(head.contains("<title>" + title + "</title>"), TITLE_MESSAGE + head);
     }
 
-    /** Variant: a rule of the filter that fails on the title fails the conversion, as on the text of a page. */
+    /** Guard: a rule that fails on the title keeps the name of the input file, and the outputs are written. */
     @Test
-    void ruleThatFailsOnTheTitleFailsTheConversion() throws IOException {
+    void ruleThatFailsOnTheTitleKeepsTheNameOfTheInputFile() throws IOException {
         Path dir = TestSamples.emptyDirectory("issue-990-failing-rule-title");
         Path pdf = writePdf(dir.resolve("failing-rule-title.pdf"),
             document -> setInfoTitle(document, "a".repeat(200_000)));
@@ -256,11 +252,13 @@ class Issue990HtmlLanguageAndTitleTest {
         config.getFilterConfig().setFilterSensitiveData(true);
         config.getFilterConfig().setFilterRules(List.of(new SanitizationRule(Pattern.compile("(?:a|b)+"), "x")));
 
-        assertThrows(SanitizationRuleException.class, () -> DocumentProcessor.processFile(pdf.toString(), config),
-            "the conversion does not fail when a rule of the filter fails on the title");
-        try (var outputs = Files.list(dir)) {
-            assertEquals(List.of("failing-rule-title.pdf"),
-                outputs.map(path -> path.getFileName().toString()).collect(Collectors.toList()), "an output is left");
+        DocumentProcessor.processFile(pdf.toString(), config);
+
+        String head = head(Files.readString(dir.resolve("failing-rule-title.html"), StandardCharsets.UTF_8));
+        assertTrue(head.contains("<title>failing-rule-title.pdf</title>"),
+            "the title is not the name of the input file: " + head.substring(0, Math.min(head.length(), 300)));
+        for (String output : List.of("failing-rule-title.json", "failing-rule-title.md", "failing-rule-title.txt")) {
+            assertTrue(Files.exists(dir.resolve(output)), "an output is not written: " + output);
         }
     }
 

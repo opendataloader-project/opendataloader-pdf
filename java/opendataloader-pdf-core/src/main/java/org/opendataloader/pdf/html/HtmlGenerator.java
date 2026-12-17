@@ -51,7 +51,6 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.IllformedLocaleException;
@@ -140,9 +139,7 @@ public class HtmlGenerator implements Closeable {
         "<ul".length(), HtmlSyntax.HTML_UNORDERED_LIST_TAG.length() - 1);
 
     /**
-     * Creates a new HtmlGenerator for the specified PDF file, and opens the output file: an existing
-     * output file is truncated. To keep it when a rule of the filter fails on the title of the document,
-     * call {@link #checkTitleRules(Config)} first, as the conversion does.
+     * Creates a new HtmlGenerator for the specified PDF file.
      *
      * @param inputPdf the input PDF file
      * @param config the configuration settings
@@ -167,18 +164,10 @@ public class HtmlGenerator implements Closeable {
      * Writes the document contents to HTML format.
      *
      * @param contents the document contents organized by page
-     * @throws SanitizationRuleException if a rule of the filter fails on the title that
-     *     {@link #getDocumentTitle()} returns; the HTML file is then removed
      */
     public void writeToHtml(List<List<IObject>> contents) {
         String language = getDocumentLanguage();
-        String title;
-        try {
-            title = getDocumentTitle();
-        } catch (SanitizationRuleException e) {
-            removeOutput();
-            throw e;
-        }
+        String title = getDocumentTitle();
         try {
             htmlWriter.write("<!DOCTYPE html>\n");
             htmlWriter.write("<html lang=\"" + escapeHtmlAttribute(language)
@@ -201,15 +190,6 @@ public class HtmlGenerator implements Closeable {
             LOGGER.log(Level.INFO, "Created {0}", htmlFilePath);
         } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Unable to create html output: " + e.getMessage());
-        }
-    }
-
-    private void removeOutput() {
-        try {
-            htmlWriter.close();
-            Files.deleteIfExists(htmlFilePath);
-        } catch (IOException e) {
-            LOGGER.log(Level.WARNING, "Unable to remove the html output: " + e.getMessage());
         }
     }
 
@@ -246,34 +226,23 @@ public class HtmlGenerator implements Closeable {
      * bidirectional controls, zero width spaces, soft hyphens, or noncharacters,
      * and without leading or trailing white space. If sensitive data is filtered, the rules of the filter
      * apply once to this title, the text that is written, as to the text of the pages after their spaces
-     * are compressed. If the document has no title, or the title is blank after the rules of the filter,
-     * the title is the name of the input file.
+     * are compressed. If the document has no title, if the title is blank after the rules of the filter,
+     * or if a rule of the filter fails on the title, the title is the name of the input file.
      *
      * @return the title, not escaped, never {@code null}
-     * @throws SanitizationRuleException if a rule of the filter fails on the title
      */
     protected String getDocumentTitle() {
-        String title = sanitizedTitle(titleSanitizer);
-        return title.isEmpty() ? pdfFileName : title;
-    }
-
-    /**
-     * Applies the rules of the filter of sensitive data to the title of the current document, and throws
-     * if a rule fails. Call it before any output is written, so that a rule that fails on the title fails
-     * the conversion without output, as a rule that fails on the text of the pages does.
-     *
-     * @param config the configuration settings
-     * @throws SanitizationRuleException if a rule of the filter fails on the title
-     */
-    public static void checkTitleRules(Config config) {
-        if (config.getFilterConfig().isFilterSensitiveData()) {
-            sanitizedTitle(new TitleSanitizer(config.getFilterConfig().getFilterRules()));
-        }
-    }
-
-    private static String sanitizedTitle(TitleSanitizer sanitizer) {
         String title = readTitle();
-        return sanitizer == null ? title : oneLineTitle(sanitizer.sanitize(title));
+        if (titleSanitizer != null) {
+            try {
+                title = oneLineTitle(titleSanitizer.sanitize(title));
+            } catch (SanitizationRuleException e) {
+                LOGGER.log(Level.WARNING, "The title of the html output is the name of the input file: "
+                    + e.getMessage());
+                title = "";
+            }
+        }
+        return title.isEmpty() ? pdfFileName : title;
     }
 
     private static String readTitle() {
