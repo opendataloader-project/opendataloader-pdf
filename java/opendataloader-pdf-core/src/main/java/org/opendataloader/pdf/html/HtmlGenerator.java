@@ -145,8 +145,11 @@ public class HtmlGenerator implements Closeable {
      * @param inputPdf the input PDF file
      * @param config the configuration settings
      * @throws IOException if unable to create the output file
+     * @throws SanitizationRuleException if a rule of the filter fails on the title; an existing output
+     *     file is then left as it is
      */
     public HtmlGenerator(File inputPdf, Config config) throws IOException {
+        checkTitleRules(config);
         this.pdfFileName = inputPdf.getName();
         this.pdfFilePath = inputPdf.toPath().toAbsolutePath();
         this.htmlFileName = FileUtils.getOutputBaseName(pdfFileName) + ".html";
@@ -165,8 +168,8 @@ public class HtmlGenerator implements Closeable {
      * Writes the document contents to HTML format.
      *
      * @param contents the document contents organized by page
-     * @throws SanitizationRuleException if a rule of the filter fails on the title; the HTML file is
-     *     then removed. {@link #checkTitleRules(Config)} finds this failure before any output is written
+     * @throws SanitizationRuleException if a rule of the filter fails on the title that
+     *     {@link #getDocumentTitle()} returns; the HTML file is then removed
      */
     public void writeToHtml(List<List<IObject>> contents) {
         String language = getDocumentLanguage();
