@@ -38,7 +38,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -248,12 +250,18 @@ class Issue990HtmlLanguageAndTitleTest {
         Config config = new Config();
         config.setOutputFolder(dir.toString());
         config.setGenerateHtml(true);
+        config.setGenerateJSON(true);
+        config.setGenerateMarkdown(true);
+        config.setGenerateText(true);
         config.getFilterConfig().setFilterSensitiveData(true);
         config.getFilterConfig().setFilterRules(List.of(new SanitizationRule(Pattern.compile("(?:a|b)+"), "x")));
 
         assertThrows(SanitizationRuleException.class, () -> DocumentProcessor.processFile(pdf.toString(), config),
             "the conversion does not fail when a rule of the filter fails on the title");
-        assertFalse(Files.exists(dir.resolve("failing-rule-title.html")), "an html output is left");
+        try (var outputs = Files.list(dir)) {
+            assertEquals(List.of("failing-rule-title.pdf"),
+                outputs.map(path -> path.getFileName().toString()).collect(Collectors.toList()), "an output is left");
+        }
     }
 
     /** Guard: the noncharacters of the supplementary planes are not a title. */

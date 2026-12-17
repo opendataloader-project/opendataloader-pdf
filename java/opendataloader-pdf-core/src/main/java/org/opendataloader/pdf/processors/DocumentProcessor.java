@@ -788,6 +788,9 @@ public class DocumentProcessor {
         }
 
         File inputPDF = new File(inputPdfName);
+        if (config.isGenerateHtml()) {
+            HtmlGenerator.checkTitleRules(config);
+        }
         new File(config.getOutputFolder()).mkdirs();
         if (!config.isImageOutputOff() && (config.isGenerateHtml() || config.isGenerateMarkdown() || config.isGenerateJSON())) {
             String imagesDirectory;

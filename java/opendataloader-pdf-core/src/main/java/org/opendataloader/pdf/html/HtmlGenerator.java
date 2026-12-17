@@ -166,7 +166,7 @@ public class HtmlGenerator implements Closeable {
      *
      * @param contents the document contents organized by page
      * @throws SanitizationRuleException if a rule of the filter fails on the title; the HTML file is
-     *     then removed, as no output is written when a rule fails on the text of the pages
+     *     then removed. {@link #checkTitleRules(Config)} finds this failure before any output is written
      */
     public void writeToHtml(List<List<IObject>> contents) {
         String language = getDocumentLanguage();
@@ -251,11 +251,27 @@ public class HtmlGenerator implements Closeable {
      * @throws SanitizationRuleException if a rule of the filter fails on the title
      */
     protected String getDocumentTitle() {
-        String title = readTitle();
-        if (titleSanitizer != null) {
-            title = oneLineTitle(titleSanitizer.sanitize(title));
-        }
+        String title = sanitizedTitle(titleSanitizer);
         return title.isEmpty() ? pdfFileName : title;
+    }
+
+    /**
+     * Applies the rules of the filter of sensitive data to the title of the current document, and throws
+     * if a rule fails. Call it before any output is written, so that a rule that fails on the title fails
+     * the conversion without output, as a rule that fails on the text of the pages does.
+     *
+     * @param config the configuration settings
+     * @throws SanitizationRuleException if a rule of the filter fails on the title
+     */
+    public static void checkTitleRules(Config config) {
+        if (config.getFilterConfig().isFilterSensitiveData()) {
+            sanitizedTitle(new TitleSanitizer(config.getFilterConfig().getFilterRules()));
+        }
+    }
+
+    private static String sanitizedTitle(TitleSanitizer sanitizer) {
+        String title = readTitle();
+        return sanitizer == null ? title : oneLineTitle(sanitizer.sanitize(title));
     }
 
     private static String readTitle() {
