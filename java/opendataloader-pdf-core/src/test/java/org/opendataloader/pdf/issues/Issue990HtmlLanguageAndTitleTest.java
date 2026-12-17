@@ -22,10 +22,12 @@ import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.junit.jupiter.api.Test;
 import org.opendataloader.pdf.api.Config;
+import org.opendataloader.pdf.api.FilterConfig;
 import org.opendataloader.pdf.html.HtmlGenerator;
 import org.opendataloader.pdf.processors.DocumentProcessor;
 import org.opendataloader.pdf.processors.ExtractionResult;
 import org.opendataloader.pdf.testsupport.TestSamples;
+import org.opendataloader.pdf.utils.SanitizationRule;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -33,6 +35,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -184,6 +188,86 @@ class Issue990HtmlLanguageAndTitleTest {
         assertFalse(head.contains("jane.doe@example.org"), "the title has sensitive data with the filter: " + head);
     }
 
+    /** Variant: a rule of the filter matches the title that is written, with its white space made one space. */
+    @Test
+    void ruleOfTheFilterMatchesTheTitleThatIsWritten() throws IOException {
+        String head = head(convert("rule-title", document -> setInfoTitle(document, "Project\u00A0\n Falcon plan"),
+            new SanitizationRule(Pattern.compile("Project Falcon"), "[codename]")));
+
+        assertTrue(head.contains("<title>[codename] plan</title>"), TITLE_MESSAGE + head);
+    }
+
+    /** Guard: invisible characters of the title do not hide sensitive data from the rules of the filter. */
+    @Test
+    void invisibleCharactersDoNotHideSensitiveDataOfTheTitle() throws IOException {
+        String head = head(convert("hidden-sensitive-title",
+            document -> setInfoTitle(document, "Contact jane.doe@exa\u200Bmple.org"),
+            FilterConfig.createDefaultRules().toArray(new SanitizationRule[0])));
+
+        assertFalse(head.contains("jane.doe@example.org"), "the title has sensitive data with the filter: " + head);
+    }
+
+    /** Guard: soft hyphens and invisible operators of the title do not hide sensitive data from the rules. */
+    @Test
+    void formatCharactersDoNotHideSensitiveDataOfTheTitle() throws IOException {
+        String head = head(convert("format-sensitive-title",
+            document -> setInfoTitle(document, "Card 4111\u20621111\u206211111111 of jane.doe@exa\u00ADmple.org"),
+            FilterConfig.createDefaultRules().toArray(new SanitizationRule[0])));
+
+        assertFalse(head.contains("4111"), "the title has sensitive data with the filter: " + head);
+        assertFalse(head.contains("jane.doe"), "the title has sensitive data with the filter: " + head);
+    }
+
+    /** Variant: the rules of the filter apply once to the title, as to the text of the pages. */
+    @Test
+    void ruleOfTheFilterIsAppliedOnceToTheTitle() throws IOException {
+        String head = head(convert("rule-once-title", document -> setInfoTitle(document, "Falcon plan"),
+            new SanitizationRule(Pattern.compile("Falcon"), "Falcon (redacted)")));
+
+        assertTrue(head.contains("<title>Falcon (redacted) plan</title>"), TITLE_MESSAGE + head);
+    }
+
+    /** Variant: the format characters that scripts and emoji need stay in the title. */
+    @Test
+    void formatCharactersOfScriptsAndEmojiStayInTheTitle() throws IOException {
+        String title = "\uD83C\uDFF4\uDB40\uDC67\uDB40\uDC62\uDB40\uDC65\uDB40\uDC6E\uDB40\uDC67\uDB40\uDC7F"
+            + " \u06DD\u0661\u0662 \u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645 \uD83D\uDC69\u200D\uD83D\uDCBB";
+        String head = head(convert("script-title", document -> setInfoTitle(document, title)));
+
+        assertTrue(head.contains("<title>" + title + "</title>"), TITLE_MESSAGE + head);
+    }
+
+    /** Guard: a title that the rules of the filter make blank keeps the name of the input file. */
+    @Test
+    void titleThatTheFilterMakesBlankKeepsTheNameOfTheInputFile() throws IOException {
+        String head = head(convert("filtered-blank-title", document -> setInfoTitle(document, "Project Falcon"),
+            new SanitizationRule(Pattern.compile("Project Falcon"), " ")));
+
+        assertTrue(head.contains("<title>filtered-blank-title.pdf</title>"),
+            "the title is not the name of the input file: " + head);
+    }
+
+    /** Variant: an Info title of no-break spaces is no title, so the title of the XMP metadata is used. */
+    @Test
+    void xmpTitleIsUsedWhenTheInfoTitleHasOnlyNoBreakSpaces() throws IOException {
+        String head = head(convert("no-break-space-title", document -> {
+            setInfoTitle(document, "\u00A0\u00A0");
+            setXmpTitle(document, "Annual review");
+        }));
+
+        assertTrue(head.contains("<title>Annual review</title>"), TITLE_MESSAGE + head);
+    }
+
+    /** Guard: a title of Unicode spaces, separators, and zero width spaces is no title. */
+    @Test
+    void titleOfUnicodeSpacesKeepsTheNameOfTheInputFile() throws IOException {
+        String head = head(convert("unicode-space-title",
+            document -> setInfoTitle(document, "\u00A0\u2028\u3000\u200B\uFEFF\u200D\uFE0F")));
+
+        assertTrue(head.contains("<title>unicode-space-title.pdf</title>"),
+            "the title is not the name of the input file: " + head);
+    }
+
     /** Variant: control characters, line breaks, bidirectional controls, and noncharacters in the title. */
     @Test
     void titleOfTheDocumentIsWrittenAsOneLineOfVisibleCharacters() throws IOException {
@@ -256,11 +340,19 @@ class Issue990HtmlLanguageAndTitleTest {
     }
 
     private static String convert(String name, Sample sample) throws IOException {
+        return convert(name, sample, new SanitizationRule[0]);
+    }
+
+    private static String convert(String name, Sample sample, SanitizationRule... rules) throws IOException {
         Path dir = TestSamples.emptyDirectory("issue-990-" + name);
         Path pdf = writePdf(dir.resolve(name + ".pdf"), sample);
         Config config = new Config();
         config.setOutputFolder(dir.toString());
         config.setGenerateHtml(true);
+        if (rules.length > 0) {
+            config.getFilterConfig().setFilterSensitiveData(true);
+            config.getFilterConfig().setFilterRules(List.of(rules));
+        }
         DocumentProcessor.processFile(pdf.toString(), config);
         return Files.readString(dir.resolve(name + ".html"), StandardCharsets.UTF_8);
     }

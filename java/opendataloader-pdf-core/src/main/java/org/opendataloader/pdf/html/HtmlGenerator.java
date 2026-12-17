@@ -119,12 +119,20 @@ public class HtmlGenerator implements Closeable {
     private static final Pattern LANGUAGE_TAG_START = Pattern.compile("[A-Za-z]{2,3}(-.*)?");
     /**
      * Characters that a title cannot show: bidirectional controls, which can make a browser tab show
-     * a reversed name, and noncharacters.
+     * a reversed name, soft hyphens, the combining grapheme joiner, zero width spaces, invisible operators,
+     * interlinear annotation characters, and noncharacters. Other format characters stay, because scripts
+     * and emoji need them.
      */
-    private static final Pattern TITLE_INVISIBLE_CHARACTERS = Pattern.compile(
-        "[\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069\\uFDD0-\\uFDEF\\uFFFE\\uFFFF]");
-    /** Control characters and white space: the title is one line. */
-    private static final Pattern TITLE_SPACE = Pattern.compile("[\\p{Cc}\\s]+");
+    private static final Pattern TITLE_INVISIBLE_CHARACTERS = Pattern.compile("[\\u00AD\\u034F\\u061C\\u200B"
+        + "\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u2069\\uFEFF\\uFFF9-\\uFFFB"
+        + "\\uFDD0-\\uFDEF\\uFFFE\\uFFFF]");
+    /** Characters that are visible only with another character: marks and joiners. */
+    private static final Pattern TITLE_JOINING_CHARACTERS = Pattern.compile("[\\p{M}\\u200C\\u200D]");
+    /**
+     * Control characters and white space, also the Unicode space and separator characters such as
+     * U+00A0, which {@code \s} does not match: the title is one line.
+     */
+    private static final Pattern TITLE_SPACE = Pattern.compile("[\\p{Cc}\\p{Z}\\s]+");
     /** Attributes of {@link HtmlSyntax#HTML_UNORDERED_LIST_TAG}: the list writes no bullets of its own. */
     private static final String LIST_ATTRIBUTES = HtmlSyntax.HTML_UNORDERED_LIST_TAG.substring(
         "<ul".length(), HtmlSyntax.HTML_UNORDERED_LIST_TAG.length() - 1);
@@ -211,10 +219,12 @@ public class HtmlGenerator implements Closeable {
     /**
      * Returns the title of the document, for the {@code title} element. This is the title of the Info
      * dictionary, then the title of the XMP metadata, in the order of the JSON output. A blank title is no
-     * title. The title is one line without control characters, bidirectional controls, or noncharacters,
-     * and without leading or trailing white space. If sensitive data is filtered, the rules
-     * of the filter apply to the title, as to the text of the pages. If the document has no title, the title
-     * is the name of the input file.
+     * title, as is a title of only marks and joiners. The title is one line without control characters,
+     * bidirectional controls, zero width spaces, soft hyphens, or noncharacters,
+     * and without leading or trailing white space. If sensitive data is filtered, the rules of the filter
+     * apply once to this title, the text that is written, as to the text of the pages after their spaces
+     * are compressed. If the document has no title, or the title is blank after the rules of the filter,
+     * the title is the name of the input file.
      *
      * @return the title, not escaped, never {@code null}
      */
@@ -228,8 +238,11 @@ public class HtmlGenerator implements Closeable {
             if (title.isEmpty()) {
                 title = cleanTitle(info.getXMPTitle());
             }
+            if (titleSanitizer != null) {
+                title = oneLineTitle(titleSanitizer.sanitize(title));
+            }
             if (!title.isEmpty()) {
-                return titleSanitizer == null ? title : titleSanitizer.sanitize(title);
+                return title;
             }
         } catch (RuntimeException e) {
             LOGGER.log(Level.FINE, "Unable to read the title of the document: " + e.getMessage());
@@ -238,11 +251,12 @@ public class HtmlGenerator implements Closeable {
     }
 
     private static String cleanTitle(String title) {
-        if (title == null) {
-            return "";
-        }
-        String visible = TITLE_INVISIBLE_CHARACTERS.matcher(title).replaceAll("");
-        return TITLE_SPACE.matcher(visible).replaceAll(" ").strip();
+        return title == null ? "" : oneLineTitle(TITLE_INVISIBLE_CHARACTERS.matcher(title).replaceAll(""));
+    }
+
+    private static String oneLineTitle(String title) {
+        String line = TITLE_SPACE.matcher(title).replaceAll(" ").strip();
+        return TITLE_JOINING_CHARACTERS.matcher(line).replaceAll("").isBlank() ? "" : line;
     }
 
     /**
