@@ -264,25 +264,6 @@ class Issue990HtmlLanguageAndTitleTest {
         }
     }
 
-    /** Problem: a rule that fails on the title leaves the HTML file of an earlier conversion as it is. */
-    @Test
-    void ruleThatFailsOnTheTitleKeepsAnEarlierHtmlFile() throws IOException {
-        Path dir = TestSamples.emptyDirectory("issue-990-failing-rule-earlier-html");
-        Path pdf = writePdf(dir.resolve("earlier.pdf"), document -> setInfoTitle(document, "a".repeat(200_000)));
-        Path html = Files.writeString(dir.resolve("earlier.html"), "earlier", StandardCharsets.UTF_8);
-        Config config = new Config();
-        config.setOutputFolder(dir.toString());
-        config.getFilterConfig().setFilterSensitiveData(true);
-        config.getFilterConfig().setFilterRules(List.of(new SanitizationRule(Pattern.compile("(?:a|b)+"), "x")));
-
-        try (ExtractionResult extraction = DocumentProcessor.extractContents(pdf.toString(), new Config())) {
-            assertThrows(SanitizationRuleException.class, () -> new HtmlGenerator(pdf.toFile(), config),
-                "the generator is created when a rule of the filter fails on the title");
-        }
-
-        assertEquals("earlier", Files.readString(html, StandardCharsets.UTF_8), "the earlier HTML file is changed");
-    }
-
     /** Guard: the noncharacters of the supplementary planes are not a title. */
     @Test
     void noncharactersOfAllPlanesAreNoTitle() throws IOException {

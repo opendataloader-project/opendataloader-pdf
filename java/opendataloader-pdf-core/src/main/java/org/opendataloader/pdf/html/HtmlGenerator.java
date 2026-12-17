@@ -140,16 +140,15 @@ public class HtmlGenerator implements Closeable {
         "<ul".length(), HtmlSyntax.HTML_UNORDERED_LIST_TAG.length() - 1);
 
     /**
-     * Creates a new HtmlGenerator for the specified PDF file.
+     * Creates a new HtmlGenerator for the specified PDF file, and opens the output file: an existing
+     * output file is truncated. To keep it when a rule of the filter fails on the title of the document,
+     * call {@link #checkTitleRules(Config)} first, as the conversion does.
      *
      * @param inputPdf the input PDF file
      * @param config the configuration settings
      * @throws IOException if unable to create the output file
-     * @throws SanitizationRuleException if a rule of the filter fails on the title; an existing output
-     *     file is then left as it is
      */
     public HtmlGenerator(File inputPdf, Config config) throws IOException {
-        checkTitleRules(config);
         this.pdfFileName = inputPdf.getName();
         this.pdfFilePath = inputPdf.toPath().toAbsolutePath();
         this.htmlFileName = FileUtils.getOutputBaseName(pdfFileName) + ".html";
