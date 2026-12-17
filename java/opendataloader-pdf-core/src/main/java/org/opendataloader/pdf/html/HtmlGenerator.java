@@ -23,11 +23,20 @@ import org.opendataloader.pdf.entities.EnrichedImageChunk;
 import org.opendataloader.pdf.entities.SemanticPicture;
 import org.opendataloader.pdf.markdown.MarkdownSyntax;
 import org.opendataloader.pdf.utils.Base64ImageUtils;
+import org.opendataloader.pdf.utils.ContentSanitizer;
 import org.opendataloader.pdf.utils.FileUtils;
 import org.opendataloader.pdf.utils.GeneratorUtils;
 import org.opendataloader.pdf.utils.ImagesUtils;
 import org.opendataloader.pdf.utils.OutputType;
+import org.opendataloader.pdf.utils.SanitizationRule;
+import org.opendataloader.pdf.utils.SanitizationRuleException;
 import org.opendataloader.pdf.utils.TextLinks;
+import org.verapdf.as.ASAtom;
+import org.verapdf.cos.COSDictionary;
+import org.verapdf.cos.COSObjType;
+import org.verapdf.cos.COSObject;
+import org.verapdf.gf.model.impl.cos.GFCosInfo;
+import org.verapdf.tools.StaticResources;
 import org.verapdf.wcag.algorithms.entities.*;
 import org.verapdf.wcag.algorithms.entities.content.*;
 import org.verapdf.wcag.algorithms.entities.lists.ListItem;
@@ -44,11 +53,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.HashSet;
+import java.util.IllformedLocaleException;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 /**
  * Generates HTML output from PDF document content.
@@ -88,6 +100,8 @@ public class HtmlGenerator implements Closeable {
     protected String imageFormat = Config.IMAGE_FORMAT_PNG;
     /** Whether to include page headers and footers in output. */
     protected boolean includeHeaderFooter = false;
+    /** The sanitizer of the title of the document, or null if sensitive data is not filtered. */
+    private final TitleSanitizer titleSanitizer;
     /** Opening tag for strikethrough text*/
     protected static final String strikethroughTextHtmlOpeningTag = "<del>";
     /** Closing tag for strikethrough text*/
@@ -96,6 +110,30 @@ public class HtmlGenerator implements Closeable {
     private static final String LINK_START_TAG = "<a href=\"%s\">";
     /** Closing tag of a link */
     private static final String LINK_CLOSE_TAG = "</a>";
+    /** The language tag of a document whose language is not known (BCP 47, "undetermined"). */
+    private static final String UNDETERMINED_LANGUAGE = "und";
+    /**
+     * A language tag that starts with a language subtag of two or three letters (ISO 639). The syntax of
+     * BCP 47 also allows language subtags of four to eight letters, but none are registered, so a value
+     * such as {@code English} is a name, not a language tag.
+     */
+    private static final Pattern LANGUAGE_TAG_START = Pattern.compile("[A-Za-z]{2,3}(-.*)?");
+    /**
+     * Characters that a title cannot show: bidirectional controls, which can make a browser tab show
+     * a reversed name, soft hyphens, the combining grapheme joiner, zero width spaces, invisible operators,
+     * interlinear annotation characters, and noncharacters. Other format characters stay, because scripts
+     * and emoji need them.
+     */
+    private static final Pattern TITLE_INVISIBLE_CHARACTERS = Pattern.compile("[\\u00AD\\u034F\\u061C\\u200B"
+        + "\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u2069\\uFEFF\\uFFF9-\\uFFFB"
+        + "\\uFDD0-\\uFDEF" + lastTwoCodePointsOfEachPlane() + "]");
+    /** Characters that are visible only with another character: marks and joiners. */
+    private static final Pattern TITLE_JOINING_CHARACTERS = Pattern.compile("[\\p{M}\\u200C\\u200D]");
+    /**
+     * Control characters and white space, also the Unicode space and separator characters such as
+     * U+00A0, which {@code \s} does not match: the title is one line.
+     */
+    private static final Pattern TITLE_SPACE = Pattern.compile("[\\p{Cc}\\p{Z}\\s]+");
     /** Attributes of {@link HtmlSyntax#HTML_UNORDERED_LIST_TAG}: the list writes no bullets of its own. */
     private static final String LIST_ATTRIBUTES = HtmlSyntax.HTML_UNORDERED_LIST_TAG.substring(
         "<ul".length(), HtmlSyntax.HTML_UNORDERED_LIST_TAG.length() - 1);
@@ -118,6 +156,8 @@ public class HtmlGenerator implements Closeable {
         this.embedImages = config.isEmbedImages();
         this.imageFormat = config.getImageFormat();
         this.includeHeaderFooter = config.isIncludeHeaderFooter();
+        this.titleSanitizer = config.getFilterConfig().isFilterSensitiveData()
+            ? new TitleSanitizer(config.getFilterConfig().getFilterRules()) : null;
     }
 
     /**
@@ -126,10 +166,13 @@ public class HtmlGenerator implements Closeable {
      * @param contents the document contents organized by page
      */
     public void writeToHtml(List<List<IObject>> contents) {
+        String language = getDocumentLanguage();
+        String title = getDocumentTitle();
         try {
             htmlWriter.write("<!DOCTYPE html>\n");
-            htmlWriter.write("<html lang=\"und\">\n<head>\n<meta charset=\"utf-8\">\n");
-            htmlWriter.write("<title>" + escapeHtmlText(pdfFileName) + "</title>\n");
+            htmlWriter.write("<html lang=\"" + escapeHtmlAttribute(language)
+                + "\">\n<head>\n<meta charset=\"utf-8\">\n");
+            htmlWriter.write("<title>" + escapeHtmlText(title) + "</title>\n");
             writeHeadContent();
             htmlWriter.write("</head>\n<body>\n");
 
@@ -148,6 +191,90 @@ public class HtmlGenerator implements Closeable {
         } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Unable to create html output: " + e.getMessage());
         }
+    }
+
+    /**
+     * Returns the language of the document, for the {@code lang} attribute of the {@code html} element.
+     * This is the {@code /Lang} of the document catalog. If the document has no {@code /Lang}, or the value
+     * is not a well-formed language tag (BCP 47) that starts with a language subtag of two or three letters,
+     * the language is {@code und} (undetermined).
+     *
+     * @return the language tag, never {@code null}
+     */
+    protected String getDocumentLanguage() {
+        try {
+            String language = StaticResources.getDocument().getCatalog().getStringKey(ASAtom.LANG);
+            if (language != null && !language.isBlank()) {
+                language = language.strip();
+                new Locale.Builder().setLanguageTag(language);
+                if (LANGUAGE_TAG_START.matcher(language).matches()) {
+                    return language;
+                }
+            }
+        } catch (IllformedLocaleException e) {
+            LOGGER.log(Level.FINE, "The language of the document is not a well-formed language tag");
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.FINE, "Unable to read the language of the document: " + e.getMessage());
+        }
+        return UNDETERMINED_LANGUAGE;
+    }
+
+    /**
+     * Returns the title of the document, for the {@code title} element. This is the title of the Info
+     * dictionary, then the title of the XMP metadata, in the order of the JSON output. A blank title is no
+     * title, as is a title of only marks and joiners. The title is one line without control characters,
+     * bidirectional controls, zero width spaces, soft hyphens, or noncharacters,
+     * and without leading or trailing white space. If sensitive data is filtered, the rules of the filter
+     * apply once to this title, the text that is written, as to the text of the pages after their spaces
+     * are compressed. If the document has no title, if the title is blank after the rules of the filter,
+     * or if a rule of the filter fails on the title, the title is the name of the input file.
+     *
+     * @return the title, not escaped, never {@code null}
+     */
+    protected String getDocumentTitle() {
+        String title = readTitle();
+        if (titleSanitizer != null) {
+            try {
+                title = oneLineTitle(titleSanitizer.sanitize(title));
+            } catch (SanitizationRuleException e) {
+                LOGGER.log(Level.WARNING, "The title of the html output is the name of the input file: "
+                    + e.getMessage());
+                title = "";
+            }
+        }
+        return title.isEmpty() ? pdfFileName : title;
+    }
+
+    private static String readTitle() {
+        try {
+            COSObject object = StaticResources.getDocument().getDocument().getTrailer().getKey(ASAtom.INFO);
+            GFCosInfo info = new GFCosInfo((COSDictionary)
+                (object != null && object.getType() == COSObjType.COS_DICT
+                    ? object.getDirectBase() : COSDictionary.construct().get()));
+            String title = cleanTitle(info.getTitle());
+            return title.isEmpty() ? cleanTitle(info.getXMPTitle()) : title;
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.FINE, "Unable to read the title of the document: " + e.getMessage());
+            return "";
+        }
+    }
+
+    /** The noncharacters U+FFFE and U+FFFF of each of the 17 planes, as a part of a character class. */
+    private static String lastTwoCodePointsOfEachPlane() {
+        StringBuilder characters = new StringBuilder();
+        for (int plane = 0; plane <= 16; plane++) {
+            characters.append(String.format("\\x{%X}-\\x{%X}", plane * 0x10000 + 0xFFFE, plane * 0x10000 + 0xFFFF));
+        }
+        return characters.toString();
+    }
+
+    private static String cleanTitle(String title) {
+        return title == null ? "" : oneLineTitle(TITLE_INVISIBLE_CHARACTERS.matcher(title).replaceAll(""));
+    }
+
+    private static String oneLineTitle(String title) {
+        String line = TITLE_SPACE.matcher(title).replaceAll(" ").strip();
+        return TITLE_JOINING_CHARACTERS.matcher(line).replaceAll("").isBlank() ? "" : line;
     }
 
     /**
@@ -794,6 +921,17 @@ public class HtmlGenerator implements Closeable {
     public void close() throws IOException {
         if (htmlWriter != null) {
             htmlWriter.close();
+        }
+    }
+
+    /** Applies the rules of the filter of sensitive data to the title, as to the text of the pages. */
+    private static final class TitleSanitizer extends ContentSanitizer {
+        TitleSanitizer(List<SanitizationRule> rules) {
+            super(rules);
+        }
+
+        String sanitize(String title) {
+            return sanitizeText(title);
         }
     }
 }
