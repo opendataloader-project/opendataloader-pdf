@@ -394,7 +394,7 @@ Enterprise-grade AI document analysis via [Hancom Data Loader](https://sdk.hanco
 | **JSON** | Structured data with bounding boxes, semantic types |
 | **Markdown** | Clean text for LLM context, RAG chunks |
 | **HTML** | Web display with styling |
-| **Annotated PDF** | Visual debugging — see detected structures ([sample](https://opendataloader.org/demo/samples/01030000000000)) |
+| **Annotated PDF** | Visual debugging — see detected structures |
 | **Text** | Plain text extraction |
 
 Combine formats: `format="json,markdown"`
@@ -670,6 +670,7 @@ MPL 2.0 requires file-level copyleft, which often triggers legal review before e
 
 ## Documentation
 
+- [Website](https://opendataloader.org/dataloader?utm_source=github&utm_medium=readme&utm_campaign=opendataloader-pdf)
 - [Quick Start (Python)](https://opendataloader.org/docs/quick-start-python)
 - [Quick Start (Node.js)](https://opendataloader.org/docs/quick-start-nodejs)
 - [Quick Start (Java)](https://opendataloader.org/docs/quick-start-java)
