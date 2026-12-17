@@ -117,6 +117,14 @@ public class HtmlGenerator implements Closeable {
      * such as {@code English} is a name, not a language tag.
      */
     private static final Pattern LANGUAGE_TAG_START = Pattern.compile("[A-Za-z]{2,3}(-.*)?");
+    /**
+     * Characters that a title cannot show: bidirectional controls, which can make a browser tab show
+     * a reversed name, and noncharacters.
+     */
+    private static final Pattern TITLE_INVISIBLE_CHARACTERS = Pattern.compile(
+        "[\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069\\uFDD0-\\uFDEF\\uFFFE\\uFFFF]");
+    /** Control characters and white space: the title is one line. */
+    private static final Pattern TITLE_SPACE = Pattern.compile("[\\p{Cc}\\s]+");
     /** Attributes of {@link HtmlSyntax#HTML_UNORDERED_LIST_TAG}: the list writes no bullets of its own. */
     private static final String LIST_ATTRIBUTES = HtmlSyntax.HTML_UNORDERED_LIST_TAG.substring(
         "<ul".length(), HtmlSyntax.HTML_UNORDERED_LIST_TAG.length() - 1);
@@ -203,7 +211,8 @@ public class HtmlGenerator implements Closeable {
     /**
      * Returns the title of the document, for the {@code title} element. This is the title of the Info
      * dictionary, then the title of the XMP metadata, in the order of the JSON output. A blank title is no
-     * title, and the title has no leading or trailing white space. If sensitive data is filtered, the rules
+     * title. The title is one line without control characters, bidirectional controls, or noncharacters,
+     * and without leading or trailing white space. If sensitive data is filtered, the rules
      * of the filter apply to the title, as to the text of the pages. If the document has no title, the title
      * is the name of the input file.
      *
@@ -215,18 +224,25 @@ public class HtmlGenerator implements Closeable {
             GFCosInfo info = new GFCosInfo((COSDictionary)
                 (object != null && object.getType() == COSObjType.COS_DICT
                     ? object.getDirectBase() : COSDictionary.construct().get()));
-            String title = info.getTitle();
-            if (title == null || title.isBlank()) {
-                title = info.getXMPTitle();
+            String title = cleanTitle(info.getTitle());
+            if (title.isEmpty()) {
+                title = cleanTitle(info.getXMPTitle());
             }
-            if (title != null && !title.isBlank()) {
-                title = title.strip();
+            if (!title.isEmpty()) {
                 return titleSanitizer == null ? title : titleSanitizer.sanitize(title);
             }
         } catch (RuntimeException e) {
             LOGGER.log(Level.FINE, "Unable to read the title of the document: " + e.getMessage());
         }
         return pdfFileName;
+    }
+
+    private static String cleanTitle(String title) {
+        if (title == null) {
+            return "";
+        }
+        String visible = TITLE_INVISIBLE_CHARACTERS.matcher(title).replaceAll("");
+        return TITLE_SPACE.matcher(visible).replaceAll(" ").strip();
     }
 
     /**

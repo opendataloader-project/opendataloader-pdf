@@ -53,6 +53,7 @@ class Issue990HtmlLanguageAndTitleTest {
 
     private static final String LANGUAGE_MESSAGE = "the html element does not have the language of the document: ";
     private static final String TITLE_MESSAGE = "the title element does not have the title of the document: ";
+    private static final String CONTROL_TITLE = "Quarterly\u0001\u001b report\n\u202Efdp.exe\uFDD0";
 
     /** The document of the issue: the catalog has a language. */
     @Test
@@ -181,6 +182,25 @@ class Issue990HtmlLanguageAndTitleTest {
         String head = head(Files.readString(dir.resolve("sanitized-title.html"), StandardCharsets.UTF_8));
 
         assertFalse(head.contains("jane.doe@example.org"), "the title has sensitive data with the filter: " + head);
+    }
+
+    /** Variant: control characters, line breaks, bidirectional controls, and noncharacters in the title. */
+    @Test
+    void titleOfTheDocumentIsWrittenAsOneLineOfVisibleCharacters() throws IOException {
+        String head = head(convert("control-title", document -> setInfoTitle(document, CONTROL_TITLE)));
+
+        assertTrue(head.contains("<title>Quarterly report fdp.exe</title>"), TITLE_MESSAGE + head);
+    }
+
+    /** Guard: control characters, bidirectional controls, and noncharacters of the title are not written. */
+    @Test
+    void titleIsOneLineOfVisibleCharacters() throws IOException {
+        String head = head(convert("control-title", document -> setInfoTitle(document, CONTROL_TITLE)));
+        String title = head.substring(head.indexOf("<title>"), head.indexOf("</title>"));
+
+        for (String character : new String[] {"\u0001", "\u001b", "\n", "\u202E", "\uFDD0"}) {
+            assertFalse(title.contains(character), "the title has invisible characters: " + head);
+        }
     }
 
     /** Guard: a document without a title keeps the name of the input file. */
