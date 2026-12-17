@@ -29,6 +29,7 @@ import org.opendataloader.pdf.utils.GeneratorUtils;
 import org.opendataloader.pdf.utils.ImagesUtils;
 import org.opendataloader.pdf.utils.OutputType;
 import org.opendataloader.pdf.utils.SanitizationRule;
+import org.opendataloader.pdf.utils.SanitizationRuleException;
 import org.opendataloader.pdf.utils.TextLinks;
 import org.verapdf.as.ASAtom;
 import org.verapdf.cos.COSDictionary;
@@ -50,6 +51,7 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.IllformedLocaleException;
@@ -125,7 +127,7 @@ public class HtmlGenerator implements Closeable {
      */
     private static final Pattern TITLE_INVISIBLE_CHARACTERS = Pattern.compile("[\\u00AD\\u034F\\u061C\\u200B"
         + "\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u2069\\uFEFF\\uFFF9-\\uFFFB"
-        + "\\uFDD0-\\uFDEF\\uFFFE\\uFFFF]");
+        + "\\uFDD0-\\uFDEF" + lastTwoCodePointsOfEachPlane() + "]");
     /** Characters that are visible only with another character: marks and joiners. */
     private static final Pattern TITLE_JOINING_CHARACTERS = Pattern.compile("[\\p{M}\\u200C\\u200D]");
     /**
@@ -163,13 +165,23 @@ public class HtmlGenerator implements Closeable {
      * Writes the document contents to HTML format.
      *
      * @param contents the document contents organized by page
+     * @throws SanitizationRuleException if a rule of the filter fails on the title; the HTML file is
+     *     then removed, as no output is written when a rule fails on the text of the pages
      */
     public void writeToHtml(List<List<IObject>> contents) {
+        String language = getDocumentLanguage();
+        String title;
+        try {
+            title = getDocumentTitle();
+        } catch (SanitizationRuleException e) {
+            removeOutput();
+            throw e;
+        }
         try {
             htmlWriter.write("<!DOCTYPE html>\n");
-            htmlWriter.write("<html lang=\"" + escapeHtmlAttribute(getDocumentLanguage())
+            htmlWriter.write("<html lang=\"" + escapeHtmlAttribute(language)
                 + "\">\n<head>\n<meta charset=\"utf-8\">\n");
-            htmlWriter.write("<title>" + escapeHtmlText(getDocumentTitle()) + "</title>\n");
+            htmlWriter.write("<title>" + escapeHtmlText(title) + "</title>\n");
             writeHeadContent();
             htmlWriter.write("</head>\n<body>\n");
 
@@ -187,6 +199,15 @@ public class HtmlGenerator implements Closeable {
             LOGGER.log(Level.INFO, "Created {0}", htmlFilePath);
         } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Unable to create html output: " + e.getMessage());
+        }
+    }
+
+    private void removeOutput() {
+        try {
+            htmlWriter.close();
+            Files.deleteIfExists(htmlFilePath);
+        } catch (IOException e) {
+            LOGGER.log(Level.WARNING, "Unable to remove the html output: " + e.getMessage());
         }
     }
 
@@ -227,27 +248,37 @@ public class HtmlGenerator implements Closeable {
      * the title is the name of the input file.
      *
      * @return the title, not escaped, never {@code null}
+     * @throws SanitizationRuleException if a rule of the filter fails on the title
      */
     protected String getDocumentTitle() {
+        String title = readTitle();
+        if (titleSanitizer != null) {
+            title = oneLineTitle(titleSanitizer.sanitize(title));
+        }
+        return title.isEmpty() ? pdfFileName : title;
+    }
+
+    private static String readTitle() {
         try {
             COSObject object = StaticResources.getDocument().getDocument().getTrailer().getKey(ASAtom.INFO);
             GFCosInfo info = new GFCosInfo((COSDictionary)
                 (object != null && object.getType() == COSObjType.COS_DICT
                     ? object.getDirectBase() : COSDictionary.construct().get()));
             String title = cleanTitle(info.getTitle());
-            if (title.isEmpty()) {
-                title = cleanTitle(info.getXMPTitle());
-            }
-            if (titleSanitizer != null) {
-                title = oneLineTitle(titleSanitizer.sanitize(title));
-            }
-            if (!title.isEmpty()) {
-                return title;
-            }
+            return title.isEmpty() ? cleanTitle(info.getXMPTitle()) : title;
         } catch (RuntimeException e) {
             LOGGER.log(Level.FINE, "Unable to read the title of the document: " + e.getMessage());
+            return "";
         }
-        return pdfFileName;
+    }
+
+    /** The noncharacters U+FFFE and U+FFFF of each of the 17 planes, as a part of a character class. */
+    private static String lastTwoCodePointsOfEachPlane() {
+        StringBuilder characters = new StringBuilder();
+        for (int plane = 0; plane <= 16; plane++) {
+            characters.append(String.format("\\x{%X}-\\x{%X}", plane * 0x10000 + 0xFFFE, plane * 0x10000 + 0xFFFF));
+        }
+        return characters.toString();
     }
 
     private static String cleanTitle(String title) {

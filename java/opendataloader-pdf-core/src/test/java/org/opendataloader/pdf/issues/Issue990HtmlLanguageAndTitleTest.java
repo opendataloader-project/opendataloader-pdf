@@ -28,6 +28,7 @@ import org.opendataloader.pdf.processors.DocumentProcessor;
 import org.opendataloader.pdf.processors.ExtractionResult;
 import org.opendataloader.pdf.testsupport.TestSamples;
 import org.opendataloader.pdf.utils.SanitizationRule;
+import org.opendataloader.pdf.utils.SanitizationRuleException;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -39,6 +40,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -235,6 +237,33 @@ class Issue990HtmlLanguageAndTitleTest {
         String head = head(convert("script-title", document -> setInfoTitle(document, title)));
 
         assertTrue(head.contains("<title>" + title + "</title>"), TITLE_MESSAGE + head);
+    }
+
+    /** Variant: a rule of the filter that fails on the title fails the conversion, as on the text of a page. */
+    @Test
+    void ruleThatFailsOnTheTitleFailsTheConversion() throws IOException {
+        Path dir = TestSamples.emptyDirectory("issue-990-failing-rule-title");
+        Path pdf = writePdf(dir.resolve("failing-rule-title.pdf"),
+            document -> setInfoTitle(document, "a".repeat(200_000)));
+        Config config = new Config();
+        config.setOutputFolder(dir.toString());
+        config.setGenerateHtml(true);
+        config.getFilterConfig().setFilterSensitiveData(true);
+        config.getFilterConfig().setFilterRules(List.of(new SanitizationRule(Pattern.compile("(?:a|b)+"), "x")));
+
+        assertThrows(SanitizationRuleException.class, () -> DocumentProcessor.processFile(pdf.toString(), config),
+            "the conversion does not fail when a rule of the filter fails on the title");
+        assertFalse(Files.exists(dir.resolve("failing-rule-title.html")), "an html output is left");
+    }
+
+    /** Guard: the noncharacters of the supplementary planes are not a title. */
+    @Test
+    void noncharactersOfAllPlanesAreNoTitle() throws IOException {
+        String head = head(convert("plane-noncharacter-title",
+            document -> setInfoTitle(document, "\uD83F\uDFFE\uD83F\uDFFF\uDBFF\uDFFF")));
+
+        assertTrue(head.contains("<title>plane-noncharacter-title.pdf</title>"),
+            "the title is not the name of the input file: " + head);
     }
 
     /** Guard: a title that the rules of the filter make blank keeps the name of the input file. */
