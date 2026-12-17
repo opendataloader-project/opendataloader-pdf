@@ -167,6 +167,22 @@ class Issue990HtmlLanguageAndTitleTest {
         }
     }
 
+    /** Guard: with the filter of sensitive data, the rules apply to the title, as to the text of the pages. */
+    @Test
+    void sensitiveDataOfTheTitleIsReplacedWithTheFilter() throws IOException {
+        Path dir = TestSamples.emptyDirectory("issue-990-sanitized-title");
+        Path pdf = writePdf(dir.resolve("sanitized-title.pdf"),
+            document -> setInfoTitle(document, "Report for jane.doe@example.org"));
+        Config config = new Config();
+        config.setOutputFolder(dir.toString());
+        config.setGenerateHtml(true);
+        config.getFilterConfig().setFilterSensitiveData(true);
+        DocumentProcessor.processFile(pdf.toString(), config);
+        String head = head(Files.readString(dir.resolve("sanitized-title.html"), StandardCharsets.UTF_8));
+
+        assertFalse(head.contains("jane.doe@example.org"), "the title has sensitive data with the filter: " + head);
+    }
+
     /** Guard: a document without a title keeps the name of the input file. */
     @Test
     void documentWithoutATitleKeepsTheNameOfTheInputFile() throws IOException {

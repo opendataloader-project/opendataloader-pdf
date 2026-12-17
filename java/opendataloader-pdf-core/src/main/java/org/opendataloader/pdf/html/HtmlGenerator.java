@@ -23,10 +23,12 @@ import org.opendataloader.pdf.entities.EnrichedImageChunk;
 import org.opendataloader.pdf.entities.SemanticPicture;
 import org.opendataloader.pdf.markdown.MarkdownSyntax;
 import org.opendataloader.pdf.utils.Base64ImageUtils;
+import org.opendataloader.pdf.utils.ContentSanitizer;
 import org.opendataloader.pdf.utils.FileUtils;
 import org.opendataloader.pdf.utils.GeneratorUtils;
 import org.opendataloader.pdf.utils.ImagesUtils;
 import org.opendataloader.pdf.utils.OutputType;
+import org.opendataloader.pdf.utils.SanitizationRule;
 import org.opendataloader.pdf.utils.TextLinks;
 import org.verapdf.as.ASAtom;
 import org.verapdf.cos.COSDictionary;
@@ -97,6 +99,8 @@ public class HtmlGenerator implements Closeable {
     protected String imageFormat = Config.IMAGE_FORMAT_PNG;
     /** Whether to include page headers and footers in output. */
     protected boolean includeHeaderFooter = false;
+    /** The sanitizer of the title of the document, or null if sensitive data is not filtered. */
+    private final TitleSanitizer titleSanitizer;
     /** Opening tag for strikethrough text*/
     protected static final String strikethroughTextHtmlOpeningTag = "<del>";
     /** Closing tag for strikethrough text*/
@@ -135,6 +139,8 @@ public class HtmlGenerator implements Closeable {
         this.embedImages = config.isEmbedImages();
         this.imageFormat = config.getImageFormat();
         this.includeHeaderFooter = config.isIncludeHeaderFooter();
+        this.titleSanitizer = config.getFilterConfig().isFilterSensitiveData()
+            ? new TitleSanitizer(config.getFilterConfig().getFilterRules()) : null;
     }
 
     /**
@@ -197,7 +203,8 @@ public class HtmlGenerator implements Closeable {
     /**
      * Returns the title of the document, for the {@code title} element. This is the title of the Info
      * dictionary, then the title of the XMP metadata, in the order of the JSON output. A blank title is no
-     * title, and the title has no leading or trailing white space. If the document has no title, the title
+     * title, and the title has no leading or trailing white space. If sensitive data is filtered, the rules
+     * of the filter apply to the title, as to the text of the pages. If the document has no title, the title
      * is the name of the input file.
      *
      * @return the title, not escaped, never {@code null}
@@ -213,7 +220,8 @@ public class HtmlGenerator implements Closeable {
                 title = info.getXMPTitle();
             }
             if (title != null && !title.isBlank()) {
-                return title.strip();
+                title = title.strip();
+                return titleSanitizer == null ? title : titleSanitizer.sanitize(title);
             }
         } catch (RuntimeException e) {
             LOGGER.log(Level.FINE, "Unable to read the title of the document: " + e.getMessage());
@@ -865,6 +873,17 @@ public class HtmlGenerator implements Closeable {
     public void close() throws IOException {
         if (htmlWriter != null) {
             htmlWriter.close();
+        }
+    }
+
+    /** Applies the rules of the filter of sensitive data to the title, as to the text of the pages. */
+    private static final class TitleSanitizer extends ContentSanitizer {
+        TitleSanitizer(List<SanitizationRule> rules) {
+            super(rules);
+        }
+
+        String sanitize(String title) {
+            return sanitizeText(title);
         }
     }
 }
