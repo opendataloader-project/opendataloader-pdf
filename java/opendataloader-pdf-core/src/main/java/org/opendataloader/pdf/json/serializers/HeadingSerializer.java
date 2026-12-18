@@ -43,7 +43,12 @@ public class HeadingSerializer extends StdSerializer<SemanticHeading> {
             throws IOException {
         jsonGenerator.writeStartObject();
         SerializerUtil.writeEssentialInfo(jsonGenerator, heading, JsonName.HEADING_TYPE);
-        jsonGenerator.writeNumberField(JsonName.HEADING_LEVEL, heading.getHeadingLevel());
+        Integer headingLevel = heading.getHeadingLevel();
+        if (headingLevel == null) {
+            jsonGenerator.writeNullField(JsonName.HEADING_LEVEL);
+        } else {
+            jsonGenerator.writeNumberField(JsonName.HEADING_LEVEL, headingLevel);
+        }
         SerializerUtil.writeTextInfo(jsonGenerator, heading);
         SerializerUtil.writeMetadataIfPresent(jsonGenerator, heading);
         jsonGenerator.writeEndObject();

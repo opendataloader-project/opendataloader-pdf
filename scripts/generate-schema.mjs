@@ -128,7 +128,7 @@ function generateJsonSchemaMdx() {
     '## Headings',
     '',
     ...formatTable(['Field', 'Type', 'Required', 'Description'], [
-      ['`heading level`', '`integer`', 'Yes', 'Heading level (e.g., 1 for h1)']
+      ['`heading level`', '`integer | null`', 'Yes', 'Heading level (e.g., 1 for h1), or null when no level was assigned']
     ]),
     ''
   );
