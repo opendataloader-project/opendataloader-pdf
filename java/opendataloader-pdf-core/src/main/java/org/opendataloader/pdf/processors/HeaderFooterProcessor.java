@@ -290,7 +290,8 @@ public class HeaderFooterProcessor {
             List<SemanticTextNode> textNodes = new ArrayList<>(2);
             textNodes.add(textNode1);
             textNodes.add(textNode2);
-            if (getHeadersOrFootersIntervals(textNodes, increment).size() == 1) {
+            if (getHeadersOrFootersIntervals(textNodes, increment).size() == 1
+                    && differInAtMostOneWord(textNode1.getValue(), textNode2.getValue())) {
                 return true;
             }
         } else if (object1 instanceof TextLine && object2 instanceof TextLine) {
@@ -307,6 +308,27 @@ public class HeaderFooterProcessor {
             }
         }
         return false;
+    }
+
+    /**
+     * A running page number repeats the same words on every page and changes only the number
+     * ("Page 3", "Page 4"). Two body paragraphs that merely start with consecutive numbers
+     * ("Section 6: ...", "Section 7: ...") are not page numbers. Texts with a different number of
+     * words, or with two or more changed words, do not match.
+     */
+    private static boolean differInAtMostOneWord(String text1, String text2) {
+        String[] words1 = text1.trim().split("\\s+");
+        String[] words2 = text2.trim().split("\\s+");
+        if (words1.length != words2.length) {
+            return false;
+        }
+        int differentWords = 0;
+        for (int i = 0; i < words1.length; i++) {
+            if (!words1[i].equals(words2[i])) {
+                differentWords++;
+            }
+        }
+        return differentWords <= 1;
     }
 
     private static Set<ListInterval> getHeadersOrFootersIntervals(List<SemanticTextNode> textNodes, int increment) {
