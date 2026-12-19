@@ -75,6 +75,11 @@ class Issue998NumberedParagraphsAreNotFooterTest {
     };
     private static final String[] BARE_PAGE_NUMBERS = {"1", "2"};
     private static final String[] PAGE_NUMBERS_WITH_WORDS = {"Page 1 of 10", "Page 2 of 10"};
+    private static final String LINE_BREAK = "\n";
+    // A two-line footer: the first line is the same on every page, the second changes in two words.
+    private static final String[] TWO_LINE_FOOTERS = {
+        "Annual report" + LINE_BREAK + "Chapter 1 Page 1", "Annual report" + LINE_BREAK + "Chapter 2 Page 2"
+    };
 
     private static final float LEFT = 60;
     private static final float RIGHT_MARGIN = 550;
@@ -164,6 +169,16 @@ class Issue998NumberedParagraphsAreNotFooterTest {
         assertEquals("1 2", joinedText(elements, FOOTERS), "each page number is a footer: " + elements);
     }
 
+    @Test
+    void twoLineFootersWithTheSameFirstLineAreStillFooters() throws IOException {
+        List<JsonNode> elements = convert("two-line-footers", NO_PARAGRAPHS, TWO_LINE_FOOTERS,
+            BACKEND_RETURNS_PAGE_NUMBERS_AS_TEXT, INCLUDE_HEADER_FOOTER);
+        assertEquals(expectedTexts(NO_PARAGRAPHS), joinedText(elements, NOT_FOOTERS),
+            "the top lines are the only body text: " + elements);
+        assertEquals("Annual report Chapter 1 Page 1 Annual report Chapter 2 Page 2",
+            joinedText(elements, FOOTERS), "each two-line footer is a footer: " + elements);
+    }
+
     /** The text of both pages in reading order: the top line, then the numbered paragraphs. */
     private static String expectedTexts(String[][] paragraphs) {
         List<String> expected = new ArrayList<>();
@@ -214,8 +229,11 @@ class Issue998NumberedParagraphsAreNotFooterTest {
                         write(content, font, TEXT_SIZE, LEFT, PARAGRAPH_BASELINES[i], lines[0]);
                         write(content, font, TEXT_SIZE, LEFT, PARAGRAPH_BASELINES[i] - LINE_HEIGHT, lines[1]);
                     }
-                    write(content, font, PAGE_NUMBER_SIZE, pageNumberLeft(font, pageNumbers[page]),
-                        PAGE_NUMBER_BASELINE, pageNumbers[page]);
+                    String[] footerLines = pageNumbers[page].split(LINE_BREAK);
+                    for (int line = 0; line < footerLines.length; line++) {
+                        write(content, font, PAGE_NUMBER_SIZE, pageNumberLeft(font, pageNumbers[page]),
+                            PAGE_NUMBER_BASELINE - line * LINE_HEIGHT, footerLines[line]);
+                    }
                 }
             }
             document.save(pdf.toFile());
@@ -229,7 +247,11 @@ class Issue998NumberedParagraphsAreNotFooterTest {
 
     /** The page number ends at the right margin. */
     private static float pageNumberLeft(PDType1Font font, String pageNumber) throws IOException {
-        return RIGHT_MARGIN - PAGE_NUMBER_SIZE * font.getStringWidth(pageNumber) / 1000;
+        float widest = 0;
+        for (String line : pageNumber.split(LINE_BREAK)) {
+            widest = Math.max(widest, font.getStringWidth(line));
+        }
+        return RIGHT_MARGIN - PAGE_NUMBER_SIZE * widest / 1000;
     }
 
     private static PDType1Font helvetica() {
@@ -270,8 +292,10 @@ class Issue998NumberedParagraphsAreNotFooterTest {
                 label = DOCLING_PAGE_FOOTER;
                 layer = FURNITURE_LAYER;
             }
-            texts.add(text(page, label, layer, number, numberLeft,
-                PAGE_NUMBER_BASELINE + BOX_ABOVE_BASELINE, RIGHT_MARGIN, PAGE_NUMBER_BASELINE - BOX_BELOW_BASELINE));
+            int footerLines = number.split(LINE_BREAK).length;
+            texts.add(text(page, label, layer, number.replace(LINE_BREAK, " "), numberLeft,
+                PAGE_NUMBER_BASELINE + BOX_ABOVE_BASELINE, RIGHT_MARGIN,
+                PAGE_NUMBER_BASELINE - (footerLines - 1) * LINE_HEIGHT - BOX_BELOW_BASELINE));
         }
         return "{"
             + "\"status\": \"success\","

@@ -291,7 +291,7 @@ public class HeaderFooterProcessor {
             textNodes.add(textNode1);
             textNodes.add(textNode2);
             if (getHeadersOrFootersIntervals(textNodes, increment).size() == 1
-                    && differInAtMostOneWord(textNode1.getValue(), textNode2.getValue())) {
+                    && differOnlyInNumbersAndOneWord(textNode1.getValue(), textNode2.getValue())) {
                 return true;
             }
         } else if (object1 instanceof TextLine && object2 instanceof TextLine) {
@@ -311,24 +311,34 @@ public class HeaderFooterProcessor {
     }
 
     /**
-     * A running page number repeats the same words on every page and changes only the number
-     * ("Page 3", "Page 4"). Two body paragraphs that merely start with consecutive numbers
-     * ("Section 6: ...", "Section 7: ...") are not page numbers. Texts with a different number of
-     * words, or with two or more changed words, do not match.
+     * A running header or footer repeats the same words on every page and changes only its numbers
+     * ("Page 3", "Page 4", "Chapter 1 Page 1", "Chapter 2 Page 2"), and perhaps one word of a title.
+     * Two body paragraphs that start with the same word ("Section 6: ...", "Section 7: ...") are not.
+     * Texts with a different number of words, or with two or more changed words that have no digit on
+     * both sides, do not match.
      */
-    private static boolean differInAtMostOneWord(String text1, String text2) {
+    private static boolean differOnlyInNumbersAndOneWord(String text1, String text2) {
         String[] words1 = text1.trim().split("\\s+");
         String[] words2 = text2.trim().split("\\s+");
         if (words1.length != words2.length) {
             return false;
         }
-        int differentWords = 0;
+        int otherChangedWords = 0;
         for (int i = 0; i < words1.length; i++) {
-            if (!words1[i].equals(words2[i])) {
-                differentWords++;
+            if (!words1[i].equals(words2[i]) && !isChangedNumber(words1[i], words2[i])) {
+                otherChangedWords++;
             }
         }
-        return differentWords <= 1;
+        return otherChangedWords <= 1;
+    }
+
+    /** A word that changed and has a digit on both sides: "3" to "4", "v2" to "v3". */
+    private static boolean isChangedNumber(String word1, String word2) {
+        return containsDigit(word1) && containsDigit(word2);
+    }
+
+    private static boolean containsDigit(String word) {
+        return word.chars().anyMatch(Character::isDigit);
     }
 
     private static Set<ListInterval> getHeadersOrFootersIntervals(List<SemanticTextNode> textNodes, int increment) {
