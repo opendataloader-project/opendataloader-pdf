@@ -79,18 +79,18 @@
              okhttp asks for 2.4.20 or later. -->
         <kotlin.version>2.4.21</kotlin.version>
         <commons.cli.version>1.11.0</commons.cli.version>
-        <maven-compiler.plugin.version>3.15.0</maven-compiler.plugin.version>
+        <maven-compiler.plugin.version>3.16.0</maven-compiler.plugin.version>
         <flatten.plugin.version>1.7.3</flatten.plugin.version>
-        <jacoco.plugin.version>0.8.15</jacoco.plugin.version>
+        <jacoco.plugin.version>0.8.16</jacoco.plugin.version>
         <maven-source.plugin.version>3.4.0</maven-source.plugin.version>
         <maven-javadoc.plugin.version>3.12.0</maven-javadoc.plugin.version>
         <maven-shade.plugin.version>3.6.2</maven-shade.plugin.version>
         <maven-gpg.plugin.version>3.2.8</maven-gpg.plugin.version>
-        <maven-surefire.plugin.version>3.5.6</maven-surefire.plugin.version>
+        <maven-surefire.plugin.version>3.7.0</maven-surefire.plugin.version>
         <central-publishing.plugin.version>0.11.0</central-publishing.plugin.version>
-        <maven-enforcer.plugin.version>3.6.3</maven-enforcer.plugin.version>
+        <maven-enforcer.plugin.version>3.7.0</maven-enforcer.plugin.version>
         <checkstyle.plugin.version>3.6.0</checkstyle.plugin.version>
-        <spotbugs.plugin.version>4.10.3.0</spotbugs.plugin.version>
+        <spotbugs.plugin.version>4.10.5.0</spotbugs.plugin.version>
     </properties>
 
     <modules>
