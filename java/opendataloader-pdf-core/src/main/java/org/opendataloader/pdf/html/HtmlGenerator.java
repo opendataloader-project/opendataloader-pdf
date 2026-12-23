@@ -602,7 +602,10 @@ public class HtmlGenerator implements Closeable {
      * @throws IOException if unable to write to the output
      */
     protected void writeHeading(SemanticHeading heading) throws IOException {
-        int headingLevel = Math.min(6, Math.max(1, heading.getHeadingLevel()));
+        Integer level = heading.getHeadingLevel();
+        // An unleveled heading (e.g. inside a table cell) falls back to the
+        // least prominent heading instead of unboxing null.
+        int headingLevel = level == null ? 6 : Math.min(6, Math.max(1, level));
         htmlWriter.write(startTag("<h" + headingLevel + ">", getTextNodeAttributes(heading)));
         htmlWriter.write(getTextFromTextNode(heading));
         htmlWriter.write("</h" + headingLevel + ">");

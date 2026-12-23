@@ -853,7 +853,10 @@ public class MarkdownGenerator implements Closeable {
     protected void writeHeading(SemanticHeading heading) throws IOException {
         if (!isInsideTable()) {
             // Cap heading level to 1-6 per Markdown specification
-            int headingLevel = Math.min(6, Math.max(1, heading.getHeadingLevel()));
+            Integer level = heading.getHeadingLevel();
+            // An unleveled heading falls back to the least prominent
+            // heading instead of unboxing null.
+            int headingLevel = level == null ? 6 : Math.min(6, Math.max(1, level));
             for (int i = 0; i < headingLevel; i++) {
                 markdownWriter.write(MarkdownSyntax.HEADING_LEVEL);
             }
