@@ -87,11 +87,14 @@
         <maven-javadoc.plugin.version>3.12.0</maven-javadoc.plugin.version>
         <maven-shade.plugin.version>3.6.2</maven-shade.plugin.version>
         <maven-gpg.plugin.version>3.2.8</maven-gpg.plugin.version>
-        <maven-surefire.plugin.version>3.7.0</maven-surefire.plugin.version>
+        <!-- 3.7.0 needs Maven 3.9.0. 3.6.1 runs on Maven 3.6.3, as the other
+             plugins of the build do. -->
+        <maven-surefire.plugin.version>3.6.1</maven-surefire.plugin.version>
         <central-publishing.plugin.version>0.11.0</central-publishing.plugin.version>
         <maven-enforcer.plugin.version>3.7.0</maven-enforcer.plugin.version>
         <checkstyle.plugin.version>3.6.0</checkstyle.plugin.version>
-        <spotbugs.plugin.version>4.10.5.0</spotbugs.plugin.version>
+        <!-- 4.10.4.0 and later need Maven 3.8.9. -->
+        <spotbugs.plugin.version>4.10.3.0</spotbugs.plugin.version>
     </properties>
 
     <modules>
