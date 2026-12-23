@@ -290,7 +290,8 @@ public class HeaderFooterProcessor {
             List<SemanticTextNode> textNodes = new ArrayList<>(2);
             textNodes.add(textNode1);
             textNodes.add(textNode2);
-            if (getHeadersOrFootersIntervals(textNodes, increment).size() == 1) {
+            if (getHeadersOrFootersIntervals(textNodes, increment).size() == 1
+                    && differOnlyInNumbersAndOneWord(textNode1.getValue(), textNode2.getValue())) {
                 return true;
             }
         } else if (object1 instanceof TextLine && object2 instanceof TextLine) {
@@ -307,6 +308,37 @@ public class HeaderFooterProcessor {
             }
         }
         return false;
+    }
+
+    /**
+     * A running header or footer repeats the same words on every page and changes only its numbers
+     * ("Page 3", "Page 4", "Chapter 1 Page 1", "Chapter 2 Page 2"), and perhaps one word of a title.
+     * Two body paragraphs that start with the same word ("Section 6: ...", "Section 7: ...") are not.
+     * Texts with a different number of words, or with two or more changed words that have no digit on
+     * both sides, do not match.
+     */
+    private static boolean differOnlyInNumbersAndOneWord(String text1, String text2) {
+        String[] words1 = text1.trim().split("\\s+");
+        String[] words2 = text2.trim().split("\\s+");
+        if (words1.length != words2.length) {
+            return false;
+        }
+        int otherChangedWords = 0;
+        for (int i = 0; i < words1.length; i++) {
+            if (!words1[i].equals(words2[i]) && !isChangedNumber(words1[i], words2[i])) {
+                otherChangedWords++;
+            }
+        }
+        return otherChangedWords <= 1;
+    }
+
+    /** A word that changed and has a digit on both sides: "3" to "4", "v2" to "v3". */
+    private static boolean isChangedNumber(String word1, String word2) {
+        return containsDigit(word1) && containsDigit(word2);
+    }
+
+    private static boolean containsDigit(String word) {
+        return word.chars().anyMatch(Character::isDigit);
     }
 
     private static Set<ListInterval> getHeadersOrFootersIntervals(List<SemanticTextNode> textNodes, int increment) {
