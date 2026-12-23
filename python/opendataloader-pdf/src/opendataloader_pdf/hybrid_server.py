@@ -84,6 +84,13 @@ import traceback
 # Enable docling per-step pipeline profiling (layout, ocr, table_structure, etc.)
 # Must be set before docling settings singleton is instantiated.
 os.environ.setdefault("DOCLING_DEBUG_PROFILE_PIPELINE_TIMINGS", "true")
+
+# Transformers 5.25 and later turn hub kernels on by default. On CUDA, ROCm and
+# XPU, loading the layout model then downloads code from another repository
+# (kernels-community/activation) and runs it, and the load fails offline even
+# when the model is in the cache. Off, as in earlier versions; a value that the
+# user sets wins. Must be set before a model loads.
+os.environ.setdefault("USE_HUB_KERNELS", "NO")
 from contextlib import asynccontextmanager
 from typing import Any, Optional
 
@@ -211,11 +218,13 @@ def configure_logging(level: str = "info") -> None:
     for name, logger_level in (
         ("docling", level_value),
         # httpx logs a line per HTTP request at INFO, which during a model
-        # fetch means one per HuggingFace metadata call. The others are
-        # DEBUG-only today; pinned so that a future default cannot start
-        # narrating our startup.
+        # fetch means one per HuggingFace metadata call; huggingface-hub 2.x
+        # uses httpx2 for them. The others are DEBUG-only today; pinned so that
+        # a future default cannot start narrating our startup.
         ("httpx", logging.WARNING),
+        ("httpx2", logging.WARNING),
         ("httpcore", logging.WARNING),
+        ("httpcore2", logging.WARNING),
         ("urllib3", logging.WARNING),
         ("filelock", logging.WARNING),
         ("uvicorn", level_value),

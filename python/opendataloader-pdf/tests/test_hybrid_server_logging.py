@@ -19,7 +19,9 @@ from opendataloader_pdf import hybrid_server
 _TOUCHED_LOGGERS = (
     "docling",
     "httpx",
+    "httpx2",
     "httpcore",
+    "httpcore2",
     "urllib3",
     "filelock",
     "uvicorn",
@@ -82,6 +84,7 @@ def test_http_client_loggers_stay_quiet():
     """HuggingFace metadata requests are noise at INFO; docling's own lines are not."""
     hybrid_server.configure_logging("info")
     assert logging.getLogger("httpx").level == logging.WARNING
+    assert logging.getLogger("httpx2").level == logging.WARNING
     assert logging.getLogger("docling").level == logging.INFO
 
 
