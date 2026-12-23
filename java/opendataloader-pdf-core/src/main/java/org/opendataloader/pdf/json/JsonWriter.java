@@ -23,6 +23,7 @@ import com.fasterxml.jackson.core.io.CharacterEscapes;
 import com.fasterxml.jackson.core.io.SerializedString;
 import com.fasterxml.jackson.core.util.DefaultPrettyPrinter;
 import org.opendataloader.pdf.containers.StaticLayoutContainers;
+import org.opendataloader.pdf.utils.Ligatures;
 import org.verapdf.as.ASAtom;
 import org.verapdf.cos.COSDictionary;
 import org.verapdf.cos.COSObjType;
@@ -64,7 +65,12 @@ public class JsonWriter {
 
         @Override
         public SerializableString getEscapeSequence(int ch) {
-            return ch == 0 ? EMPTY_ESCAPE_SEQUENCE : null;
+            if (ch == 0) {
+                return EMPTY_ESCAPE_SEQUENCE;
+            }
+            // A ligature (U+FB01 "fi" and so on) is written as its letters, as in the other writers.
+            String letters = Ligatures.expansion(ch);
+            return letters == null ? null : new SerializedString(letters);
         }
     };
 
