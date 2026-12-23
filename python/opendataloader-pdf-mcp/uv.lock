@@ -365,11 +365,11 @@ wheels = [
 
 [[package]]
 name = "opendataloader-pdf"
-version = "2.5.8"
+version = "2.7.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/66/7f/768ad703a5a33c7b9787777a1a0dc5ca91ae3e2587c6684b157cc44916d1/opendataloader_pdf-2.5.8.tar.gz", hash = "sha256:46845b49840e3df9c954bd035709d6a9a612236beb82df94c611a8a158d587ef", size = 22610938, upload-time = "2026-09-11T01:43:02.304Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/26/0a/6358e8679f2bd2f17e699904605b21dbcddcf47fd95c6c6a05f388cc10ab/opendataloader_pdf-2.7.0.tar.gz", hash = "sha256:c631ab73d2502910e34de7ad861958f0359b41419acde4dc61df21911db99da3", size = 22859664, upload-time = "2026-12-17T10:52:42.49Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d4/94/413e63f8b75dcbbc2204bbe9757f2b7301fad1f3564b7d8340c3e1f1103f/opendataloader_pdf-2.5.8-py3-none-any.whl", hash = "sha256:af91c1c617327138f7bf40fdcd0e2f01b63034543dc231a658adc757a0249e30", size = 22624911, upload-time = "2026-09-11T01:42:58.394Z" },
+    { url = "https://files.pythonhosted.org/packages/39/8e/37fbdf135eafe31f1de153004fc0da5f685076f1b5fd537b7583accdf899/opendataloader_pdf-2.7.0-py3-none-any.whl", hash = "sha256:c31e0d89fd582176d63e20447d64275cca66fe1b17749b13735cd46cb087ae3d", size = 22873526, upload-time = "2026-12-17T10:52:39.89Z" },
 ]
 
 [[package]]
