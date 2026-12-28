@@ -24,6 +24,7 @@ import org.verapdf.wcag.algorithms.entities.SemanticHeaderOrFooter;
 import org.verapdf.wcag.algorithms.entities.content.LineArtChunk;
 
 import java.io.IOException;
+import java.util.Locale;
 
 /**
  * Jackson serializer for SemanticHeaderOrFooter objects.
@@ -44,7 +45,8 @@ public class HeaderFooterSerializer extends StdSerializer<SemanticHeaderOrFooter
     public void serialize(SemanticHeaderOrFooter header, JsonGenerator jsonGenerator, SerializerProvider serializerProvider)
             throws IOException {
         jsonGenerator.writeStartObject();
-        SerializerUtil.writeEssentialInfo(jsonGenerator, header, header.getSemanticType().getValue().toLowerCase());
+        SerializerUtil.writeEssentialInfo(jsonGenerator, header,
+                header.getSemanticType().getValue().toLowerCase(Locale.ROOT));
         jsonGenerator.writeArrayFieldStart(JsonName.KIDS);
         for (IObject content : header.getContents()) {
             if (!(content instanceof LineArtChunk)) {

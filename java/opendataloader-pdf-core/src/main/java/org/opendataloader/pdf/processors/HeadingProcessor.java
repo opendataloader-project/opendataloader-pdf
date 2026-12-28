@@ -230,7 +230,7 @@ public class HeadingProcessor {
         if (BulletedParagraphUtils.isIeeeSectionTitle(line1) && BulletedParagraphUtils.isIeeeSectionTitle(line2)) {
             String val1 = extractHeadingNumber(line1);
             String val2 = extractHeadingNumber(line2);
-            if (val1.equals(val1.toUpperCase()) && val2.equals(val2.toUpperCase())) {
+            if (val1.equals(val1.toUpperCase(Locale.ROOT)) && val2.equals(val2.toUpperCase(Locale.ROOT))) {
                 return false;
             }
         }
