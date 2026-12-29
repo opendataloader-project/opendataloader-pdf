@@ -748,6 +748,19 @@ class CLIOptionsTest {
         assertEquals(HybridConfig.DEFAULT_CHUNK_SIZE, config.getHybridConfig().getChunkSize());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "  "})
+    void testCreateConfig_blankHybridTimeoutRejected(String value) throws ParseException {
+        String[] args = {"--hybrid-timeout", value, testPdf.getAbsolutePath()};
+        CommandLine cmd = parser.parse(options, args);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> {
+            CLIOptions.createConfigFromCommandLine(cmd);
+        });
+
+        assertEquals("Option --hybrid-timeout requires a non-negative integer.", ex.getMessage());
+    }
+
     /**
      * The default of --hybrid-chunk-size is in HybridConfig, in the CLI option, and in the help
      * text of the option (#708). The option goes to options.json, from which the Python and Node
