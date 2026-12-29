@@ -43,6 +43,8 @@ class HybridClientFactoryTest {
     @Test
     void testCreateDoclingFastClientCaseInsensitive() {
         Locale previousLocale = Locale.getDefault();
+        Locale previousFormatLocale = Locale.getDefault(Locale.Category.FORMAT);
+        Locale previousDisplayLocale = Locale.getDefault(Locale.Category.DISPLAY);
         try {
             Locale.setDefault(Locale.forLanguageTag("tr-TR"));
             HybridConfig config = new HybridConfig();
@@ -59,6 +61,8 @@ class HybridClientFactoryTest {
             ((DoclingFastServerClient) client2).shutdown();
         } finally {
             Locale.setDefault(previousLocale);
+            Locale.setDefault(Locale.Category.FORMAT, previousFormatLocale);
+            Locale.setDefault(Locale.Category.DISPLAY, previousDisplayLocale);
             HybridClientFactory.shutdown();
         }
     }
