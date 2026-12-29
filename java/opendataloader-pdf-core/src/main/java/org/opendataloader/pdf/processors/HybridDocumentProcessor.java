@@ -16,6 +16,7 @@
 package org.opendataloader.pdf.processors;
 
 import org.opendataloader.pdf.api.Config;
+import org.opendataloader.pdf.containers.StaticLayoutContainers;
 import org.opendataloader.pdf.entities.EnrichedImageChunk;
 import org.opendataloader.pdf.entities.SemanticFormula;
 import org.opendataloader.pdf.entities.SemanticPicture;
@@ -349,6 +350,7 @@ public class HybridDocumentProcessor {
             if (config.getHybridConfig().isFallbackToJava()) {
                 LOGGER.log(Level.INFO, "Falling back to Java processing for backend pages");
                 backendResults = processJavaPath(filteredContents, backendPages, config, totalPages);
+                backendPages = Collections.emptySet();
             } else {
                 throw new IOException("Backend processing failed and fallback is disabled", e);
             }
@@ -371,6 +373,23 @@ public class HybridDocumentProcessor {
                     new Object[]{backendFailedPages.size(), failedPages1Indexed});
                 failFastIfBackendFailedWithoutFallback(backendFailedPages, config.getHybridConfig());
             }
+        }
+
+        // In auto mode a detected grid routes the page to the backend. If it
+        // found no table, try the ruled-table parser before accepting flat rows.
+        Set<Integer> missedTables = new HashSet<>();
+        for (int page : backendPages) {
+            TriageProcessor.TriageSignals signals = triageResults.get(page).getSignals();
+            List<IObject> result = backendResults.get(page);
+            if (signals.hasTableBorder() && signals.getTextChunkCount() > 0
+                    && !signals.isLikelyScannedPage() && StaticLayoutContainers.getReplacementCharRatio(page) < 0.3
+                    && !backendFailedPages.contains(page) && result != null
+                    && result.stream().noneMatch(TableBorder.class::isInstance)) {
+                missedTables.add(page);
+            }
+        }
+        if (!missedTables.isEmpty()) {
+            javaResults.putAll(processJavaPath(filteredContents, missedTables, config, totalPages, backendResults));
         }
 
         // Phase 5: Merge results
@@ -564,6 +583,15 @@ public class HybridDocumentProcessor {
             Set<Integer> pageNumbers,
             Config config,
             int totalPages) {
+        return processJavaPath(filteredContents, pageNumbers, config, totalPages, null);
+    }
+
+    private static Map<Integer, List<IObject>> processJavaPath(
+            Map<Integer, List<IObject>> filteredContents,
+            Set<Integer> pageNumbers,
+            Config config,
+            int totalPages,
+            Map<Integer, List<IObject>> retrySources) {
 
         if (pageNumbers.isEmpty()) {
             return new HashMap<>();
@@ -603,6 +631,25 @@ public class HybridDocumentProcessor {
                 LOGGER.log(Level.WARNING, "Error processing page {0}: {1}",
                     new Object[]{pageNumber, e.getMessage()});
             }
+        }
+
+        // Reject retries before registering headings or consuming document IDs.
+        if (retrySources != null) {
+            Set<Integer> accepted = new java.util.LinkedHashSet<>();
+            for (int page : pageNumbers) {
+                List<IObject> original = retrySources.get(page);
+                // Preserve the backend layout if any content lies outside the grid.
+                boolean covered = workingContents.get(page).stream()
+                    .filter(TableBorder.class::isInstance).map(TableBorder.class::cast)
+                    .anyMatch(table -> original.stream().allMatch(item ->
+                        item != null && item.getBoundingBox() != null
+                            && item.getLeftX() >= table.getLeftX() && item.getRightX() <= table.getRightX()
+                            && item.getBottomY() >= table.getBottomY() && item.getTopY() <= table.getTopY()));
+                if (covered) {
+                    accepted.add(page);
+                }
+            }
+            pageNumbers = accepted;
         }
 
         // Apply cross-page processing for Java pages only
