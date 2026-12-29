@@ -18,6 +18,7 @@ package org.opendataloader.pdf.text;
 import org.opendataloader.pdf.api.Config;
 import org.opendataloader.pdf.entities.SemanticFormField;
 import org.opendataloader.pdf.utils.FileUtils;
+import org.opendataloader.pdf.utils.Ligatures;
 import org.verapdf.wcag.algorithms.entities.*;
 import org.verapdf.wcag.algorithms.entities.lists.ListItem;
 import org.verapdf.wcag.algorithms.entities.lists.PDFList;
@@ -287,7 +288,7 @@ public class TextGenerator implements Closeable {
     private String sanitize(String value) {
         // U+0000 comes from a <0000> ToUnicode entry. Leave it out, as the Markdown, HTML, and JSON
         // writers do: a space here gave two spaces before a line break (#767).
-        return value == null ? "" : value.replace("\u0000", "");
+        return value == null ? "" : Ligatures.expand(value).replace("\u0000", "");
     }
 
     private String compactWhitespace(String value) {
