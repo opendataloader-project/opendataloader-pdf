@@ -283,9 +283,11 @@ public class DoclingSchemaTransformer implements HybridSchemaTransformer {
 
         // Get text content
         String text = getTextValue(textNode, "text");
-        if (text == null || text.isEmpty()) {
+        boolean fromOrig = text == null || text.isEmpty();
+        if (fromOrig) {
             text = getTextValue(textNode, "orig");
         }
+        text = restoreListItemMarker(label, textNode, text, fromOrig);
 
         // Create appropriate IObject based on label
         IObject object;
@@ -304,6 +306,64 @@ public class DoclingSchemaTransformer implements HybridSchemaTransformer {
         } else {
             result.get(pageIndex).add(object);
         }
+    }
+
+    /**
+     * Restores the enumerator Docling split out of a list item's text.
+     *
+     * <p>Docling moves a recognised marker ("1.", "a)") from {@code text} into
+     * {@code marker}; reading {@code text} alone drops it (#987). Only enumerated
+     * markers are prefixed back: bullet markers are left to the downstream list
+     * handling so they are not duplicated.
+     */
+    private String restoreListItemMarker(String label, JsonNode textNode, String text, boolean fromOrig) {
+        if (!LABEL_LIST_ITEM.equals(label) || text == null) {
+            return text;
+        }
+        JsonNode enumerated = textNode.get("enumerated");
+        if (enumerated == null || !enumerated.asBoolean(false)) {
+            return text;
+        }
+        String marker = getTextValue(textNode, "marker");
+        if (marker == null || marker.trim().isEmpty()) {
+            return text;
+        }
+        marker = marker.trim();
+        String trimmed = trimSpaceChars(text);
+        if (startsWithMarker(trimmed, marker)
+                && (fromOrig || !origStartsWithTwoMarkers(textNode, marker))) {
+            return text;
+        }
+        return marker + " " + text;
+    }
+
+    private boolean startsWithMarker(String text, String marker) {
+        if (text.equals(marker)) {
+            return true;
+        }
+        if (!text.startsWith(marker)) {
+            return false;
+        }
+        char boundary = text.charAt(marker.length());
+        return Character.isWhitespace(boundary) || Character.isSpaceChar(boundary);
+    }
+
+    private String trimSpaceChars(String text) {
+        return text.replace('\u00A0', ' ').replace('\u202F', ' ').trim();
+    }
+
+    private boolean origStartsWithTwoMarkers(JsonNode textNode, String marker) {
+        String orig = getTextValue(textNode, "orig");
+        if (orig == null || !startsWithMarker(trimSpaceChars(orig), marker)) {
+            return false;
+        }
+        String rest = trimSpaceChars(orig).substring(marker.length());
+        int i = 0;
+        while (i < rest.length()
+                && (Character.isWhitespace(rest.charAt(i)) || Character.isSpaceChar(rest.charAt(i)))) {
+            i++;
+        }
+        return startsWithMarker(rest.substring(i), marker);
     }
 
     /**
