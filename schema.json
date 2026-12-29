@@ -133,9 +133,9 @@
           "properties": {
             "type": { "const": "heading" },
             "heading level": {
-              "type": "integer",
+              "type": ["integer", "null"],
               "minimum": 1,
-              "description": "Heading level (e.g., 1 for h1)"
+              "description": "Heading level (e.g., 1 for h1), or null when no level was assigned"
             }
           },
           "required": ["heading level"]

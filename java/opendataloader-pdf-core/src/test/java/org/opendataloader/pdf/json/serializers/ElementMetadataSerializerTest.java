@@ -22,6 +22,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.opendataloader.pdf.hybrid.ElementMetadata;
+import org.opendataloader.pdf.json.JsonName;
 import org.verapdf.wcag.algorithms.entities.SemanticHeading;
 import org.verapdf.wcag.algorithms.entities.geometry.BoundingBox;
 
@@ -232,5 +233,14 @@ class ElementMetadataSerializerTest {
         String json = objectMapper.writeValueAsString(heading);
 
         assertFalse(json.contains("\"ai_score\""), "After clear, metadata should not be written");
+    }
+
+    @Test
+    void testPdfuaTagForHeadingWithoutHeadingLevel() {
+        // Regression test for #995: an unleveled heading must fall back to the
+        // plain "H" tag instead of throwing an NPE unboxing the null level.
+        SemanticHeading heading = new SemanticHeading();
+        assertNull(heading.getHeadingLevel());
+        assertEquals("H", SerializerUtil.pdfuaTagFor(JsonName.HEADING_TYPE, heading));
     }
 }

@@ -115,7 +115,10 @@ public class LevelProcessor {
     }
 
     private static void setLevelForHeading(SemanticHeading heading) {
-        if (heading.getHeadingLevel() == 1 && !isDocTitleSet) {
+        // A heading that ends up inside a table cell may never get a heading
+        // level assigned; treat it as a subtitle instead of unboxing null.
+        Integer headingLevel = heading.getHeadingLevel();
+        if (headingLevel != null && headingLevel == 1 && !isDocTitleSet) {
             heading.setLevel("Doctitle");
             isDocTitleSet = true;
         } else {

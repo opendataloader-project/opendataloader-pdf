@@ -19,6 +19,7 @@ import org.opendataloader.pdf.containers.StaticLayoutContainers;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.verapdf.wcag.algorithms.entities.IObject;
+import org.verapdf.wcag.algorithms.entities.SemanticHeading;
 import org.verapdf.wcag.algorithms.entities.SemanticParagraph;
 import org.verapdf.wcag.algorithms.entities.content.TextChunk;
 import org.verapdf.wcag.algorithms.entities.content.TextLine;
@@ -155,5 +156,22 @@ public class LevelProcessorTest {
         LevelProcessor.detectLevels(contents);
         Assertions.assertEquals("1", contents.get(0).get(0).getLevel());
         Assertions.assertEquals("2", contents.get(1).get(0).getLevel());
+    }
+
+    @Test
+    public void testDetectLevelsForHeadingWithoutHeadingLevel() {
+        // Regression test for #995: a heading that ends up inside a table cell
+        // may never get a heading level assigned; detectLevels must not throw
+        // an NPE unboxing the null level, and must treat it as a subtitle.
+        StaticContainers.setIsDataLoader(true);
+        StaticLayoutContainers.setHeadings(new ArrayList<>());
+        SemanticHeading heading = new SemanticHeading();
+        Assertions.assertNull(heading.getHeadingLevel());
+        List<List<IObject>> contents = new ArrayList<>();
+        List<IObject> pageContents = new ArrayList<>();
+        pageContents.add(heading);
+        contents.add(pageContents);
+        Assertions.assertDoesNotThrow(() -> LevelProcessor.detectLevels(contents));
+        Assertions.assertEquals("Subtitle", heading.getLevel());
     }
 }
