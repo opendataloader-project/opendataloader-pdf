@@ -59,6 +59,7 @@ def convert_pdf(
         text_page_separator: Separator between pages in text output.
         html_page_separator: Separator between pages in HTML output.
         image_output: Image output mode. Values: off, embedded, external.
+            Default: off, or external when image_dir is given. external needs image_dir.
         image_format: Image format. Values: png, jpeg.
         include_header_footer: Include page headers and footers in output.
         detect_strikethrough: Detect strikethrough text (experimental).
@@ -75,6 +76,12 @@ def convert_pdf(
     input_file = Path(input_path).expanduser().resolve()
     if not input_file.is_file():
         raise FileNotFoundError(f"Input file not found: {input_path}")
+    if image_output == "external" and image_dir is None:
+        raise ValueError(
+            "image_output='external' needs image_dir: the output is written to a "
+            "temporary directory that is removed after the conversion. "
+            "Use image_dir, or image_output='embedded' or 'off'."
+        )
 
     # Determine output file extension from format
     ext_map = {
@@ -132,6 +139,11 @@ def convert_pdf(
             kwargs["image_output"] = "embedded"
         elif image_output is not None:
             kwargs["image_output"] = image_output
+        elif image_dir is None:
+            # The default, external, writes the images next to the output in the
+            # temporary directory, which is removed before the result is returned,
+            # so the result would link to files that no longer exist.
+            kwargs["image_output"] = "off"
         if image_format is not None:
             kwargs["image_format"] = image_format
         if include_header_footer:
