@@ -32,6 +32,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -210,7 +211,7 @@ class Issue936WrappedCellColumnWordTest {
     @Test
     void rowsWithoutWrappedCellsStayOneElementEach() throws IOException {
         for (Order order : Order.values()) {
-            JsonNode document = convertJson("no-wrap-" + order.name().toLowerCase().replace('_', '-'),
+            JsonNode document = convertJson("no-wrap-" + order.name().toLowerCase(Locale.ROOT).replace('_', '-'),
                 rowLines(ROWS_WITHOUT_WRAPPED_CELLS, order));
 
             List<String> contents = contents(document);

@@ -15,6 +15,7 @@
  */
 package org.opendataloader.pdf.hybrid;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -63,7 +64,7 @@ public class HybridClientFactory {
             throw new IllegalArgumentException("Hybrid backend type cannot be null or empty");
         }
 
-        String lowerHybrid = hybrid.toLowerCase();
+        String lowerHybrid = hybrid.toLowerCase(Locale.ROOT);
 
         return CLIENT_CACHE.computeIfAbsent(lowerHybrid, key -> createClient(key, config));
     }
@@ -133,7 +134,7 @@ public class HybridClientFactory {
             return false;
         }
 
-        String lowerHybrid = hybrid.toLowerCase();
+        String lowerHybrid = hybrid.toLowerCase(Locale.ROOT);
         return BACKEND_DOCLING_FAST.equals(lowerHybrid);
     }
 

@@ -24,6 +24,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
@@ -99,7 +100,7 @@ public class StructTreeHybridPrecedenceTest {
         });
 
         boolean warned = warnings.stream().anyMatch(w ->
-            w.contains("use-struct-tree") && w.toLowerCase().contains("hybrid"));
+            w.contains("use-struct-tree") && w.toLowerCase(Locale.ROOT).contains("hybrid"));
         Assertions.assertTrue(warned,
             "Expected a WARNING that the hybrid backend is suppressed by --use-struct-tree. Got: " + warnings);
     }
@@ -122,7 +123,7 @@ public class StructTreeHybridPrecedenceTest {
         Assertions.assertTrue(Files.exists(tempDir.resolve(OUTPUT_JSON)),
             "Struct-tree path should have produced JSON output");
         boolean warned = warnings.stream().anyMatch(w ->
-            w.contains("use-struct-tree") && w.toLowerCase().contains("hybrid"));
+            w.contains("use-struct-tree") && w.toLowerCase(Locale.ROOT).contains("hybrid"));
         Assertions.assertFalse(warned,
             "Should not warn about hybrid when --hybrid was not requested. Got: " + warnings);
     }

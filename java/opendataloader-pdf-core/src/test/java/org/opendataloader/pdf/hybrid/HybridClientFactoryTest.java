@@ -19,6 +19,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.Locale;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -40,15 +42,29 @@ class HybridClientFactoryTest {
 
     @Test
     void testCreateDoclingFastClientCaseInsensitive() {
-        HybridConfig config = new HybridConfig();
+        Locale previousLocale = Locale.getDefault();
+        Locale previousFormatLocale = Locale.getDefault(Locale.Category.FORMAT);
+        Locale previousDisplayLocale = Locale.getDefault(Locale.Category.DISPLAY);
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            HybridConfig config = new HybridConfig();
 
-        HybridClient client1 = HybridClientFactory.create("DOCLING-FAST", config);
-        assertInstanceOf(DoclingFastServerClient.class, client1);
-        ((DoclingFastServerClient) client1).shutdown();
+            assertTrue(HybridClientFactory.isSupported("DOCLING-FAST"));
+            assertEquals(HybridConfig.DOCLING_FAST_DEFAULT_URL, HybridConfig.getDefaultUrl("DOCLING-FAST"));
 
-        HybridClient client2 = HybridClientFactory.create("Docling-Fast", config);
-        assertInstanceOf(DoclingFastServerClient.class, client2);
-        ((DoclingFastServerClient) client2).shutdown();
+            HybridClient client1 = HybridClientFactory.create("DOCLING-FAST", config);
+            assertInstanceOf(DoclingFastServerClient.class, client1);
+            ((DoclingFastServerClient) client1).shutdown();
+
+            HybridClient client2 = HybridClientFactory.create("Docling-Fast", config);
+            assertInstanceOf(DoclingFastServerClient.class, client2);
+            ((DoclingFastServerClient) client2).shutdown();
+        } finally {
+            Locale.setDefault(previousLocale);
+            Locale.setDefault(Locale.Category.FORMAT, previousFormatLocale);
+            Locale.setDefault(Locale.Category.DISPLAY, previousDisplayLocale);
+            HybridClientFactory.shutdown();
+        }
     }
 
     @ParameterizedTest

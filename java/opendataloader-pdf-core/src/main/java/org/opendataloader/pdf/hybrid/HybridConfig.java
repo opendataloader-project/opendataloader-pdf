@@ -15,6 +15,8 @@
  */
 package org.opendataloader.pdf.hybrid;
 
+import java.util.Locale;
+
 /**
  * Configuration class for hybrid PDF processing with external AI backends.
  *
@@ -221,7 +223,7 @@ public class HybridConfig {
         if (hybrid == null) {
             return null;
         }
-        String lowerHybrid = hybrid.toLowerCase();
+        String lowerHybrid = hybrid.toLowerCase(Locale.ROOT);
         if ("docling-fast".equals(lowerHybrid)) {
             return DOCLING_FAST_DEFAULT_URL;
         }

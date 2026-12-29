@@ -21,6 +21,7 @@ import com.fasterxml.jackson.databind.ser.std.StdSerializer;
 import org.verapdf.wcag.algorithms.entities.SemanticTextNode;
 
 import java.io.IOException;
+import java.util.Locale;
 
 //For now this class is used to process headers, footers, headings, captions.
 public class SemanticTextNodeSerializer extends StdSerializer<SemanticTextNode> {
@@ -33,7 +34,8 @@ public class SemanticTextNodeSerializer extends StdSerializer<SemanticTextNode> 
     public void serialize(SemanticTextNode textNode, JsonGenerator jsonGenerator, SerializerProvider serializerProvider)
             throws IOException {
         jsonGenerator.writeStartObject();
-        SerializerUtil.writeEssentialInfo(jsonGenerator, textNode, textNode.getSemanticType().toString().toLowerCase());
+        SerializerUtil.writeEssentialInfo(jsonGenerator, textNode,
+                textNode.getSemanticType().toString().toLowerCase(Locale.ROOT));
         SerializerUtil.writeTextInfo(jsonGenerator, textNode);
         SerializerUtil.writeMetadataIfPresent(jsonGenerator, textNode);
         jsonGenerator.writeEndObject();

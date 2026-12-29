@@ -28,6 +28,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -112,8 +113,8 @@ class ImageFormatSupportTest {
 
         boolean result = ImageIO.write(testImage, format, outputFile);
 
-        assertTrue(result, format.toUpperCase() + " format should be supported by ImageIO");
-        assertTrue(outputFile.exists(), format.toUpperCase() + " file should be created");
+        assertTrue(result, format.toUpperCase(Locale.ROOT) + " format should be supported by ImageIO");
+        assertTrue(outputFile.exists(), format.toUpperCase(Locale.ROOT) + " file should be created");
     }
 
     @Test

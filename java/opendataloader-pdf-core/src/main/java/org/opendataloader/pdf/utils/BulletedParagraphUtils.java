@@ -19,6 +19,7 @@ import org.verapdf.wcag.algorithms.entities.SemanticTextNode;
 import org.verapdf.wcag.algorithms.entities.content.TextLine;
 
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -117,7 +118,8 @@ public class BulletedParagraphUtils {
     private static boolean isAuthorAffiliationLine(String text) {
         if (text == null) return false;
         String trimmed = text.trim();
-        if (trimmed.contains("@") || trimmed.toLowerCase().contains("http:") || trimmed.toLowerCase().contains("https:")) {
+        String lowerTrimmed = trimmed.toLowerCase(Locale.ROOT);
+        if (trimmed.contains("@") || lowerTrimmed.contains("http:") || lowerTrimmed.contains("https:")) {
             return true;
         }
         if (trimmed.contains(",")) {
